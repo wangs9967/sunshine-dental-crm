@@ -1,18 +1,27 @@
 # Sunshine Dental CRM V1.0
-阳光口腔会员运营管理系统。当前是开发交付文档与最小工程骨架，业务功能尚未实现，不可直接用于生产。
+
+阳光口腔单门店会员运营管理系统。
+
+## 当前状态
+
+已接入会员微信登录、注册、本人资料与积分余额查询，普通员工开通、微信绑定与登录，客户查询、归属转移、跟进、家访和人工回访任务。管理后台已接入账号密码登录及相关运营页面。
+
+积分流水、积分入账、商品与库存管理、兑换下单及核销仍待完成。后端已提供会员本人兑换订单详情查询，兑换流程尚未闭环。
 
 ## 范围
-- 单门店：只服务阳光口腔，不做多门店、门店切换或跨门店权限。
-- 会员与员工共用一个微信原生小程序；管理后台为独立 Web。
-- 不接入支付；不保存临床病历、诊断、影像或治疗方案。
 
-## 技术栈
-微信原生小程序 + TypeScript + TDesign；React + TypeScript + Vite + Ant Design 5；Python + FastAPI + Pydantic 2；PostgreSQL + SQLAlchemy 2 + Alembic；Redis + Celery；COS；Docker Compose + Nginx。
+- V1.0 只服务阳光口腔单门店。
+- 会员与员工共用一个微信原生小程序，管理后台为独立 Web。
+- 不开发预约挂号及预约管理，不接入支付，不保存临床病历、诊断、影像或治疗方案。
 
-## 先读
-[AGENTS.md](AGENTS.md) 和 [V1.0 交接入口](docs/project-handoff/v1.0/README_先看.md) 说明工程规范与业务范围。
+## 开发文档
 
-- [统一的本地启动与验证说明](docs/local-development.md)
-- [第二阶段设计评审报告与交付清单](docs/database-design-gap-report.md)
+从 [AGENTS.md](AGENTS.md) 查看工程原则、产品边界和技术栈约束，再按改动范围查阅对应文档。
 
-Figma: https://www.figma.com/design/vHq5a7gAf59V1lDiR94NdH
+- 业务范围与规则见 [业务规则](docs/business-rules.md)，数据范围与操作授权见 [权限矩阵](docs/permissions.md)。
+- 服务端接口见 [API 契约](docs/api-spec.md)，兑换流程与事务见 [兑换详细设计](docs/exchange-detailed-design.md)。
+- 数据结构与升级步骤见 [数据库设计](docs/database-schema.md)和 [Alembic 迁移说明](docs/database-migrations.md)。
+- 启动、测试和构建见 [本地开发与验证](docs/local-development.md)，部署要求见 [部署说明](docs/deployment.md)。
+- 页面与验收见 [三端导航](docs/navigation.md)、[视觉基线与 Figma 入口](docs/ui-freeze.md)和 [测试用例](docs/test-cases.md)。
+
+早期项目材料见 [V1.0 历史交接包](docs/project-handoff/v1.0/README_先看.md)。
