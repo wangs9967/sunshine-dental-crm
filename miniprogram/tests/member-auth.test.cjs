@@ -30,6 +30,7 @@ function harness(responses, storage = new Map(), scanResult = '') {
         requests.push(request);
         const result = responses.shift();
         assert.ok(result, 'Unexpected request: ' + request.url);
+        if (typeof result === 'function') return result(request);
         if (result.offline) request.fail();
         else request.success({
           statusCode: result.status ?? 200,
@@ -207,6 +208,49 @@ test('points come from the API and logout revokes the session before returning t
   assert.match(env.requests[2].url, /\/api\/v1\/auth\/logout$/);
   assert.equal(env.session.memberState(), undefined);
   assert.equal(env.routes.at(-1), '/pages/auth/index');
+});
+
+test('a balance request from a logged-out session cannot retry with a new login', async () => {
+  let pendingRequest;
+  const env = harness([
+    { data: realSession },
+    (request) => { pendingRequest = request; },
+    { data: { logged_out: true } },
+    { data: { ...realSession, access_token: 'new-access', refresh_token: 'new-refresh' } },
+    { data: { balance: '42' } },
+  ]);
+  await env.session.loginWithWechat();
+  const oldBalance = env.session.loadPoints();
+  assert.match(pendingRequest.url, /\/members\/me\/points$/);
+  assert.equal(pendingRequest.header.Authorization, 'Bearer fixture-access');
+  await env.session.logoutMember();
+  assert.match(env.requests[2].url, /\/auth\/logout$/);
+  assert.equal(env.session.memberState(), undefined);
+  await env.session.loginWithWechat();
+
+  pendingRequest.success({ statusCode: 401, data: {
+    success: false, error: { code: 'INVALID_SESSION', message: '旧会话已失效' },
+  } });
+  await assert.rejects(oldBalance, { status: 401, code: 'INVALID_SESSION' });
+  assert.equal(env.requests.length, 4);
+  assert.equal(env.session.memberState(), 'member');
+  assert.equal(await env.session.loadPoints(), '42');
+  assert.equal(env.requests.at(-1).header.Authorization, 'Bearer new-access');
+});
+
+test('concurrent member requests share a refresh and retry with the rotated token', async () => {
+  const denied = { status: 401, error: { code: 'INVALID_SESSION', message: '会话已失效' } };
+  const env = harness([
+    { data: realSession }, denied, denied,
+    { data: { ...realSession, access_token: 'rotated', refresh_token: 'rotated-refresh' } },
+    { data: { balance: '10' } }, { data: { balance: '10' } },
+  ]);
+  await env.session.loginWithWechat();
+  assert.deepEqual(await Promise.all([env.session.loadPoints(), env.session.loadPoints()]), ['10', '10']);
+  const refreshes = env.requests.filter(({ url }) => url.endsWith('/auth/refresh'));
+  assert.equal(refreshes.length, 1);
+  assert.equal(refreshes[0].data.refresh_token, 'fixture-refresh');
+  assert.deepEqual(env.requests.slice(4).map(({ header }) => header.Authorization), ['Bearer rotated', 'Bearer rotated']);
 });
 
 const memberProfile = {

@@ -24,9 +24,8 @@ export type MemberProfile = {
   registered_at: string;
 };
 
-let session: Session | undefined;
+let session: { tokens: Session; refresh?: Promise<void> } | undefined;
 let sceneToken: string | undefined;
-let refresh: Promise<Session> | undefined;
 const restorePreference = 'sunshine-member-restore';
 
 export function shouldRestoreMember(): boolean {
@@ -52,7 +51,7 @@ function clearSession() {
 }
 
 export function rememberScene(value?: string) {
-  if (!value || session?.selected_role === 'member') return;
+  if (!value || session?.tokens.selected_role === 'member') return;
   try {
     sceneToken = decodeURIComponent(value);
   } catch {
@@ -63,7 +62,8 @@ export function rememberScene(value?: string) {
 }
 
 export function memberState() {
-  return session?.registration_required ? 'registration' : session?.selected_role;
+  const tokens = session?.tokens;
+  return tokens?.registration_required ? 'registration' : tokens?.selected_role;
 }
 
 export function forgetMemberSession() {
@@ -71,49 +71,62 @@ export function forgetMemberSession() {
   sceneToken = undefined;
 }
 
+function invalidSession() {
+  return new RequestError(401, 'INVALID_SESSION', '请重新微信登录。');
+}
+
 async function authorized<T>(path: string, method: 'GET' | 'POST', data?: WechatMiniprogram.IAnyObject): Promise<T> {
   const active = session;
-  if (!active) throw new RequestError(401, 'INVALID_SESSION', '请重新微信登录。');
+  if (!active) throw invalidSession();
+  const initial = active.tokens;
+  let result: T;
   try {
-    return await request<T>(path, method, data, active.access_token);
+    result = await request<T>(path, method, data, initial.access_token);
   } catch (error) {
-    if (!(error instanceof RequestError) || error.status !== 401 || !session) throw error;
-    if (session === active) {
-      refresh ??= request<Session>('/auth/refresh', 'POST', { refresh_token: active.refresh_token })
+    if (session !== active) throw invalidSession();
+    if (!(error instanceof RequestError) || error.status !== 401) throw error;
+    if (active.tokens === initial) {
+      active.refresh ??= request<Session>('/auth/refresh', 'POST', { refresh_token: initial.refresh_token })
         .then((updated) => {
-          if (session === active) session = updated;
-          return updated;
+          active.tokens = updated;
         })
-        .finally(() => { refresh = undefined; });
+        .finally(() => { active.refresh = undefined; });
       try {
-        await refresh;
+        await active.refresh;
       } catch (cause) {
-        if (cause instanceof RequestError && cause.status === 401 && session === active) clearSession();
+        if (session !== active) throw invalidSession();
+        if (cause instanceof RequestError && cause.status === 401) clearSession();
         throw cause;
       }
     }
-    const renewed = session;
-    if (!renewed) throw new RequestError(401, 'INVALID_SESSION', '请重新微信登录。');
+    if (session !== active) throw invalidSession();
+    const renewed = active.tokens;
     try {
-      return await request<T>(path, method, data, renewed.access_token);
+      result = await request<T>(path, method, data, renewed.access_token);
     } catch (cause) {
-      if (cause instanceof RequestError && cause.status === 401 && session === renewed) clearSession();
+      if (session !== active) throw invalidSession();
+      if (cause instanceof RequestError && cause.status === 401 && active.tokens === renewed) clearSession();
       throw cause;
     }
   }
+  if (session !== active) throw invalidSession();
+  return result;
 }
 
 export async function loginWithWechat(): Promise<string> {
   const code = await wechatCode();
-  session = await request<Session>('/auth/wechat/login', 'POST', { code, scene_token: sceneToken });
-  rememberMemberLogin(session.selected_role === 'member' && !session.registration_required);
-  if (!session.registration_required) sceneToken = undefined;
-  return session.registration_required ? memberRegistrationRoute : workspacePath('member');
+  const tokens = await request<Session>('/auth/wechat/login', 'POST', { code, scene_token: sceneToken });
+  session = { tokens };
+  rememberMemberLogin(tokens.selected_role === 'member' && !tokens.registration_required);
+  if (!tokens.registration_required) sceneToken = undefined;
+  return tokens.registration_required ? memberRegistrationRoute : workspacePath('member');
 }
 
 export async function submitRegistration(form: Registration): Promise<RegistrationResult['source_status']> {
+  const active = session;
   const result = await authorized<RegistrationResult>('/members/register', 'POST', { ...form, scene_token: sceneToken });
-  session = result.session;
+  if (session !== active) throw invalidSession();
+  session = { tokens: result.session };
   rememberMemberLogin(true);
   sceneToken = undefined;
   return result.source_status;
@@ -128,10 +141,11 @@ export function loadMemberProfile(): Promise<MemberProfile> {
 }
 
 export async function logoutMember(): Promise<void> {
+  const active = session;
   try {
     await authorized('/auth/logout', 'POST');
   } catch (error) {
     if (!(error instanceof RequestError) || error.status !== 401) throw error;
   }
-  forgetMemberSession();
+  if (!session || session === active) forgetMemberSession();
 }
