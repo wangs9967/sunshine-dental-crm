@@ -9,11 +9,10 @@ from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth.identity import Role, resolve_identity
+from app.auth.identity import Role
 from app.auth.permissions import Permission, check_permission
 from app.auth.phone import protect_phone
 from app.auth.routes import Authenticated, require_permission
-from app.auth.scopes import require_task_access, task_scope
 from app.db.models import (
     Account, CustomerAssignment, CustomerStatus, ExchangeOrder, FollowupTask, Member, OperationLog, Product, StaffProfile,
 )
@@ -141,7 +140,7 @@ def test_employee_task_scope_requires_both_assignee_and_current_customer(auth: A
     with Session(auth.engine) as db:
         account, staff = add_employee(db)
         _, other_staff = add_employee(db)
-        mine, theirs = add_member(db), add_member(db)
+        mine, theirs = add_member(db, account_id=account), add_member(db)
         db.add_all([
             CustomerAssignment(member_id=mine, staff_id=staff, bind_source="manual"),
             CustomerAssignment(member_id=theirs, staff_id=other_staff, bind_source="manual"),
@@ -155,23 +154,36 @@ def test_employee_task_scope_requires_both_assignee_and_current_customer(auth: A
         ]
         db.add_all(tasks)
         db.flush()
-        task_ids = [task.id for task in tasks]
+        task_ids = [str(task.id) for task in tasks]
         db.commit()
 
-        identity = resolve_identity(db, account, "employee", "miniprogram")
-        assert identity is not None
-        statement = select(FollowupTask.id).where(FollowupTask.id.in_(task_ids), task_scope(identity))
-        assert db.scalars(statement).all() == [task_ids[0]]
-        assert require_task_access(db, identity, task_ids[0]).id == task_ids[0]
-        for invisible in task_ids[1:]:
-            with pytest.raises(APIError) as denied:
-                require_task_access(db, identity, invisible)
-            assert denied.value.status == 404 and denied.value.code == "NOT_FOUND"
-        admin = resolve_identity(db, auth.account_id, "admin", "admin_web")
-        assert admin is not None
-        assert set(db.scalars(select(FollowupTask.id).where(
-            FollowupTask.id.in_(task_ids), task_scope(admin),
-        ))) == set(task_ids)
+    path = f"{API}/followup-tasks"
+    employee_headers = bearer(auth.service.issue(account, "employee", "miniprogram").access_token)
+    admin_headers = bearer(auth.tokens.access_token)
+    listed = auth.client.get(path, headers=employee_headers)
+    assert listed.status_code == 200
+    assert [item["id"] for item in listed.json()["data"]["items"]] == task_ids[:1]
+    admin_listed = auth.client.get(path, headers=admin_headers)
+    assert admin_listed.status_code == 200
+    assert {item["id"] for item in admin_listed.json()["data"]["items"]} >= set(task_ids)
+
+    result = {"result": "已联系"}
+    for invisible in task_ids[1:]:
+        denied = auth.client.post(f"{path}/{invisible}/complete", headers=employee_headers, json=result)
+        assert_error(denied, 404, "NOT_FOUND")
+    owned_path = f"{path}/{task_ids[0]}/complete"
+    member_headers = bearer(auth.service.issue(account, "member", "miniprogram").access_token)
+    denied = auth.client.post(owned_path, headers=member_headers, json=result)
+    assert_error(denied, 403, "FORBIDDEN")
+    with Session(auth.engine) as db:
+        audit = db.scalars(select(OperationLog).where(OperationLog.request_id == denied.headers["X-Request-ID"])).one()
+        assert audit.actor_account_id == account and audit.actor_role == "member"
+        assert audit.action == "permission_denied" and audit.summary == "FORBIDDEN"
+        assert audit.after_data == {"permission": "R8", "channel": "miniprogram"}
+
+    completed = auth.client.post(owned_path, headers=employee_headers, json=result)
+    assert completed.status_code == 200
+    assert completed.json()["data"]["status"] == "completed"
 
 
 def test_member_order_lookup_never_uses_supplied_member_id(auth: AuthFixture, phones: None) -> None:

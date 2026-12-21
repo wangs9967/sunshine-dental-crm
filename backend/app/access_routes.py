@@ -201,7 +201,7 @@ def transfer_customer(
 
 @router.get("/exchange-orders/{id}", tags=["exchange-orders"], response_model=SuccessEnvelope[OrderView])
 def order_detail(request: Request, id: UUID, db: Database, session: MemberSession) -> JSONResponse:
-    order = owned_order(db, session.identity, id)
+    order = owned_order(db, session.identity.account_id, id)
     return success(request, OrderView(
         id=order.id, order_no=order.order_no, product_id=order.product_id,
         product_snapshot=order.product_snapshot, quantity=order.quantity,

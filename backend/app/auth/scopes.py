@@ -1,15 +1,14 @@
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, select, true
+from sqlalchemy import ColumnElement, false, select, true
 from sqlalchemy.orm import Session
 
 from app.auth.identity import Identity, Role
-from app.auth.permissions import check_permission
 from app.db.models import CustomerAssignment, ExchangeOrder, FollowupTask, Member, StaffProfile
 from app.http import APIError
 
 
-def _staff_id(identity: Identity, role: Role) -> ColumnElement[UUID]:
+def _staff_id(identity: Identity, role: Role | None) -> ColumnElement[UUID]:
     return select(StaffProfile.id).where(
         StaffProfile.account_id == identity.account_id, StaffProfile.role == role,
         StaffProfile.status == "active", StaffProfile.disabled_at.is_(None),
@@ -17,9 +16,11 @@ def _staff_id(identity: Identity, role: Role) -> ColumnElement[UUID]:
 
 
 def customer_scope(identity: Identity) -> ColumnElement[bool]:
-    check_permission("R6", identity.selected_role)
-    if identity.selected_role != "employee":
+    """Customer visibility for an identity authorized by the R6 route."""
+    if identity.selected_role in ("manager", "admin"):
         return true()
+    if identity.selected_role != "employee":
+        return false()
     return current_customer_assignment(_staff_id(identity, "employee"))
 
 
@@ -31,15 +32,16 @@ def current_customer_assignment(staff_id: UUID | ColumnElement[UUID]) -> ColumnE
 
 
 def own_customer_scope(identity: Identity) -> ColumnElement[bool]:
-    check_permission("R6", identity.selected_role)
-    assert identity.selected_role is not None
+    """Restrict an R6 caller to its own current customer assignments."""
     return current_customer_assignment(_staff_id(identity, identity.selected_role))
 
 
 def task_scope(identity: Identity) -> ColumnElement[bool]:
-    check_permission("R8", identity.selected_role)
-    if identity.selected_role != "employee":
+    """Task visibility for an identity authorized by the R8 route."""
+    if identity.selected_role in ("manager", "admin"):
         return true()
+    if identity.selected_role != "employee":
+        return false()
     return (
         (FollowupTask.assigned_staff_id == _staff_id(identity, "employee"))
         & select(CustomerAssignment.id).where(
@@ -50,18 +52,11 @@ def task_scope(identity: Identity) -> ColumnElement[bool]:
     )
 
 
-def require_task_access(db: Session, identity: Identity, task_id: UUID) -> FollowupTask:
-    task = db.scalar(select(FollowupTask).where(FollowupTask.id == task_id, task_scope(identity)))
-    if task is None:
-        raise APIError(404, "NOT_FOUND", "任务不存在")
-    return task
-
-
-def owned_order(db: Session, identity: Identity, order_id: UUID) -> ExchangeOrder:
-    check_permission("R2", identity.selected_role)
+def owned_order(db: Session, account_id: UUID, order_id: UUID) -> ExchangeOrder:
+    """Look up an order for the member account authorized by the R2 route."""
     order = db.scalar(
         select(ExchangeOrder).join(Member).where(
-            ExchangeOrder.id == order_id, Member.account_id == identity.account_id, Member.status == "active",
+            ExchangeOrder.id == order_id, Member.account_id == account_id, Member.status == "active",
         ),
     )
     if order is None:

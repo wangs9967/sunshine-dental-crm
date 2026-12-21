@@ -97,7 +97,7 @@ def lock_member(db: Database, member_id: UUID) -> None:
         raise APIError(404, "NOT_FOUND", "客户不存在")
 
 
-def visible_customer(db: Database, member_id: UUID, session: Authenticated) -> None:
+def _visible_customer(db: Database, member_id: UUID, session: Customer) -> None:
     if db.scalar(select(Member.id).where(Member.id == member_id, customer_scope(session.identity))) is None:
         raise APIError(404, "NOT_FOUND", "客户不存在或已不在当前负责范围")
 
@@ -137,7 +137,7 @@ def validate_range(start: datetime | None, end: datetime | None) -> None:
 def customer_followups(request: Request, id: UUID, db: Database, session: Customer,
                        page: PageNumber = 1, page_size: PageSize = 20,
                        contact_type: Contact | None = None, start: From = None, to: AwareDatetime | None = None):
-    visible_customer(db, id, session)
+    _visible_customer(db, id, session)
     validate_range(start, to)
     query = select(FollowupRecord).join(Member, Member.id == FollowupRecord.member_id).where(
         FollowupRecord.member_id == id, customer_scope(session.identity),
@@ -157,7 +157,7 @@ def customer_followups(request: Request, id: UUID, db: Database, session: Custom
 @router.post("/customers/{id}/followups", status_code=201, response_model=SuccessEnvelope[FollowupView])
 def create_followup(request: Request, id: UUID, body: FollowupInput, db: Database, session: Customer):
     lock_member(db, id)
-    visible_customer(db, id, session)
+    _visible_customer(db, id, session)
     staff_id = db.scalar(select(StaffProfile.id).where(
         StaffProfile.account_id == session.identity.account_id, StaffProfile.role == session.identity.selected_role,
         StaffProfile.status == "active", StaffProfile.disabled_at.is_(None),
@@ -249,13 +249,14 @@ def create_task(request: Request, body: TaskInput, db: Database, session: TaskCr
     return success(request, result, status=201)
 
 
-def update_task(request: Request, id: UUID, db: Database, session: Authenticated,
-                status: Status, result: str | None, postponed_until: datetime | None = None):
-    member_id = db.scalar(select(FollowupTask.member_id).where(FollowupTask.id == id, task_scope(session.identity)))
+def _update_task(request: Request, id: UUID, db: Database, session: TaskUser,
+                 status: Status, result: str | None, postponed_until: datetime | None = None):
+    scope = task_scope(session.identity)
+    member_id = db.scalar(select(FollowupTask.member_id).where(FollowupTask.id == id, scope))
     if member_id is None:
         raise APIError(404, "NOT_FOUND", "任务不存在或已不在当前负责范围")
     lock_member(db, member_id)
-    row = db.scalar(select(FollowupTask).where(FollowupTask.id == id, task_scope(session.identity)).with_for_update())
+    row = db.scalar(select(FollowupTask).where(FollowupTask.id == id, scope).with_for_update())
     if row is None:
         raise APIError(404, "NOT_FOUND", "任务不存在或已不在当前负责范围")
     if row.status in ("completed", "ignored"):
@@ -281,14 +282,14 @@ def update_task(request: Request, id: UUID, db: Database, session: Authenticated
 
 @router.post("/followup-tasks/{id}/complete", response_model=SuccessEnvelope[TaskView])
 def complete_task(request: Request, id: UUID, body: TaskResult, db: Database, session: TaskUser):
-    return update_task(request, id, db, session, "completed", body.result)
+    return _update_task(request, id, db, session, "completed", body.result)
 
 
 @router.post("/followup-tasks/{id}/postpone", response_model=SuccessEnvelope[TaskView])
 def postpone_task(request: Request, id: UUID, body: PostponeInput, db: Database, session: TaskUser):
-    return update_task(request, id, db, session, "postponed", body.result, body.postponed_until)
+    return _update_task(request, id, db, session, "postponed", body.result, body.postponed_until)
 
 
 @router.post("/followup-tasks/{id}/ignore", response_model=SuccessEnvelope[TaskView])
 def ignore_task(request: Request, id: UUID, body: TaskResult, db: Database, session: TaskUser):
-    return update_task(request, id, db, session, "ignored", body.result)
+    return _update_task(request, id, db, session, "ignored", body.result)
