@@ -1,6 +1,6 @@
 # V1.0 REST API 契约
 
-第二阶段最终评审稿。所有路径以 `/api/v1` 开头。权限组见[权限矩阵](permissions.md)，页面映射见[三端路由](navigation.md)。待定操作使用拒绝默认策略，详见[待确认事项](open-questions.md)。
+V1.0 目标契约。所有路径以 `/api/v1` 开头，当前已注册接口以服务端 OpenAPI 为准。权限组见[权限矩阵](permissions.md)，页面映射见[三端路由](navigation.md)。待定操作默认拒绝，详见[待确认事项](open-questions.md)。
 
 ## 传输约定
 
@@ -9,19 +9,23 @@
 - 列表使用 `page`（默认 1）、`page_size`（默认 20，最大 100），返回 `{items,page,page_size,total}`。默认按记录业务时间倒序并以 id 打破并列。各列表的可用筛选在下文列出，权限过滤先于计数与分页。
 - 受保护请求使用 Bearer 会话。角色来自已认证账号和当前身份，由服务端校验。刷新会话的摘要、角色和撤销状态使用 Redis 管理，停用及权限变更后服务端重新检查身份。登录、刷新、签发二维码凭证使用 `Cache-Control: no-store`。列表对手机号默认脱敏。无权读取其他人的对象详情时返回 404。
 - 200 用于查询、更新及幂等重放，201 用于创建，400 用于错误格式、缺少必需幂等键，401 用于登录失效，403 用于功能无权限，404 用于未知或不可见资源，409 用于状态冲突，422 用于字段校验，429 用于限流。兑换首次成功用 201，完成后的同请求重试用 200。
-- 订单创建、人工积分调整、库存调整要求 `Idempotency-Key` 请求头。审计记录 request_id、操作人和结果，仅记录脱敏变更。
+- 订单创建、消费积分入账、退款扣回、人工积分调整和库存调整要求 `Idempotency-Key` 请求头。审计记录 request_id、操作人和结果，仅记录脱敏变更。
 
 ## 幂等键契约
 
-`Idempotency-Key` 区分大小写，允许 1–128 个字符，字符集为 ASCII 字母、数字及 `.`、`_`、`:`、`-`。客户端可使用 UUID。缺失或格式不合法返回 400 `INVALID_IDEMPOTENCY_KEY`。请求体无需携带幂等键。数据库三处 `idempotency_key` 均为 `VARCHAR(128) NOT NULL`。
+`Idempotency-Key` 区分大小写，允许 1–128 个字符，字符集为 ASCII 字母、数字及 `.`、`_`、`:`、`-`。客户端可使用 UUID。缺失或格式不合法返回 400 `INVALID_IDEMPOTENCY_KEY`。请求体无需携带幂等键。
 
 | 写操作 | 数据库唯一范围 | 请求摘要内容 |
 |---|---|---|
 | 兑换下单 | `exchange_orders` 内 `(member_id, idempotency_key)`，原样保存请求头 | `product_id`、`quantity` |
+| 消费积分入账 | 按操作类型、认证账号及请求头区分 | `member_id`、`consumption_reference`、`amount_cents` |
+| 消费退款扣回 | 按操作类型、认证账号及请求头区分 | 路径中的原入账 ID、`refund_reference`、`amount_cents` |
 | 人工积分调整 | `points_records.idempotency_key` 全表唯一，服务端键按操作类型、认证账号及请求头派生 | `member_id`、`delta_points`、`reason` |
 | 人工库存调整 | `product_stock_records.idempotency_key` 全表唯一，服务端键按操作类型、认证账号及请求头派生 | 路径中的 `product_id`、`quantity_delta`、`reason` |
 
 服务端先验证当前身份与操作权限，并比较规范化请求摘要。在同一范围内，同键同请求返回首次成功写入的资源（HTTP 200），同键异请求返回 HTTP 409 `IDEMPOTENCY_CONFLICT`。不同会员、不同后台账号或不同操作可以独立使用相同请求头。事务回滚不占键，网络超时可用原键和原请求重试。键的派生与摘要见[兑换详细设计](exchange-detailed-design.md#兑换事务与流水)。
+
+消费和退款另按[业务规则规定的凭据号范围](business-rules.md#积分与消费退款)防止换键或换操作者重复入账。已成功登记且业务内容一致时返回原事件（HTTP 200），同一业务凭据的内容不一致时返回 HTTP 409 `BUSINESS_REFERENCE_CONFLICT`。
 
 ## 通用视图
 
@@ -34,6 +38,7 @@
 | Followup | id、member_id、staff_id、contact_type、followup_at、content、customer_feedback、effective_contact、gift_given、gift_name、next_followup_at；后台列表另含 member_name、staff_name |
 | Task | id、member_id、assigned_staff_id、task_type、status、title、scheduled_at、postponed_until、result、completed_at、member_name、staff_name、planned_at |
 | PointsAccount / PointsRecord | 账户含 member_id、balance、total_earned、total_spent；流水含 id、member_id、delta_points、balance_before、balance_after、record_type、source_type、created_at；后台另含经授权的 reason、operator_account_id、exchange_order_id |
+| ConsumptionPointsEvent | 后台业务事件含 id、member_id、event_type、amount_cents、delta_points、points_record_id、operator_account_id、created_at。消费事件含 consumption_reference，退款事件含 refund_reference 和原入账 ID。零积分事件的 points_record_id 为 null，积分值沿用十进制字符串格式 |
 | Product | id、name、category、description、cover_url、image_urls、points_price、per_user_monthly_limit、in_stock；后台另含 stock、status、sort_order、version、图片对象键 |
 | Order | id、order_no、product_id、product_snapshot、quantity、points_cost_total、status、created_at、verified_at；后台另含 member_id、verified_by_account_id |
 | StockRecord | id、product_id、exchange_order_id、change_type、quantity_delta、stock_before、stock_after、operator_account_id、reason、created_at |
@@ -67,11 +72,16 @@
 会员注册返回的新 `session` 替代注册会话，小程序接收后进入会员首页。员工来源码的状态为 `none`（未提供）、`bound`（已关联）或 `invalid`（所提供的来源码无效、过期、撤销或来源员工不可用）。`invalid` 时仍完成注册。手机号用于联系、允许共用、无需短信验证。积分账户初始余额为字符串 `"0"`。
 
 后台登录限流使用 300 秒窗口，每来源最多 30 次，同一来源和用户名组合最多 5 次。后台认证审计保留渠道、结果和 Request ID，登录成功记录账号与角色，失败以匿名记录原因。
+
+### 商城及兑换订单
+
+| 方法与路径 | 权限组 | 请求和响应 |
+|---|---|---|
 | GET /members/me/exchange-orders | R2 | 本人 Order 列表，筛选 status。 |
-| GET /products、GET /products/{id} | R2 | 已上架商品列表或详情；列表筛选 category、q。 |
+| GET /products、GET /products/{id} | R2 | 已上架商品列表或详情，零库存返回 `in_stock=false`，列表筛选 category、q。 |
 | POST /exchange-orders | R4 | product_id、quantity 和幂等键；返回本人 Order。成本、库存、额度由服务端计算。 |
 | GET /exchange-orders/{id} | R2 | 本人 Order；状态为 pending 时可请求动态凭证。 |
-| POST /exchange-orders/{id}/credentials | R4 | 本人待核销订单，空请求体；返回本次 token、order_id、issued_at、expires_at。再次签发会替换旧凭证，响应不缓存。 |
+| POST /exchange-orders/{id}/credentials | R4 | 本人待核销订单，空请求体。返回本次 token、order_id、issued_at、expires_at，有效期见[业务规则](business-rules.md#商品与兑换履约)。响应不缓存。 |
 
 ## 员工与客户运营
 
@@ -91,7 +101,7 @@
 | GET /followup-tasks | R8 | Task 列表，筛选 status、task_type、assigned_staff_id、from、to，受角色范围限制。 |
 | POST /followup-tasks | R9 | member_id、assigned_staff_id、title、scheduled_at，返回人工 Task。任务必须指派给客户当前负责人；归属不匹配返回 409 ASSIGNMENT_CHANGED。系统生成的复查和唤醒任务由后续阶段实现。 |
 | POST /followup-tasks/{id}/complete、/postpone、/ignore | R8 | 完成或忽略提交 result，延期提交 postponed_until，可附 result。返回更新后的 Task；已完成或已忽略的任务返回 409 TASK_TERMINAL。 |
-| POST /exchange-orders/{id}/verify | R10 | token 必填；服务端以订单路径与凭证建立交叉绑定。返回 verified 及 verified_at；员工使用需另行确认。 |
+| POST /exchange-orders/{id}/verify | R10 | token 必填。服务端校验工作身份、订单与凭证绑定，返回 verified 和 verified_at。 |
 | POST /exchange-orders/verify | R10 | 扫码入口，仅提交 token。服务端定位订单后执行与按订单核销相同的授权和事务。 |
 
 员工新增客户入口使用本人来源码邀请客户完成注册。现有会员的重新扫码不会覆盖归属。人工代录及账号绑定方案待确认，当前契约保留邀请注册路径。
@@ -110,9 +120,12 @@
 | GET /admin/assignments/candidates | R7 | 按姓名排序的在职候选列表，筛选账号启用的 employee 角色档案。每项仅含 id、display_name，支持 q 按姓名查询。 |
 | GET /admin/followups | R11 | Followup 列表，筛选 member_id、staff_id、contact_type、from、to。客户操作复用 /customers 路径。 |
 | GET /admin/points/accounts、GET /admin/points/records | R11 | PointsAccount 或 PointsRecord 列表，筛选 member_id，流水另可筛选 record_type、from、to。 |
-| POST /admin/points/adjustments | R14 | member_id、delta_points、reason、幂等键；审批方案确认后返回 PointsRecord。 |
+| POST /admin/points/adjustments | R14 | member_id、非零 delta_points、必填 reason 及幂等键。成功返回含变动前后余额的 PointsRecord。 |
+| GET /admin/points/consumption-credits | R11 | 在积分管理中按会员或原入账 ID 查询消费及关联退款的业务事件，包含零积分事件。 |
+| POST /admin/points/consumption-credits | R14 | member_id、consumption_reference、amount_cents 及幂等键。返回消费积分事件。 |
+| POST /admin/points/consumption-credits/{id}/refunds | R14 | 路径 id 为原入账事件 ID。提交 refund_reference、amount_cents 及幂等键，返回退款积分事件。 |
 | GET /admin/products、GET /admin/products/{id} | R11 | 商品后台列表或详情，列表按 q、status、category 筛选。 |
-| POST /admin/products、PATCH /admin/products/{id} | R15 | 创建或编辑名称、分类、图片对象键、描述、points_price、per_user_monthly_limit、status、sort_order；更新带 expected_version，返回 Product。初始库存及后续变动走库存调整契约。 |
+| POST /admin/products、PATCH /admin/products/{id} | R15 | 创建或编辑名称、分类、图片对象键、描述、points_price、per_user_monthly_limit、sort_order。创建时状态由服务端设为 `draft`，月限缺省或为 null 表示不限量。更新带 expected_version，可手动变更上下架状态。PATCH 省略月限保留原值，显式 null 清除限额。返回 Product，库存变动走库存调整契约。 |
 | POST /admin/product-images/upload-tickets | R15 | content_type、size，返回短时上传凭据、对象键和 expires_at。商品保存时只接受已授权且归本项目的对象键。 |
 | GET /admin/products/{id}/stock-records | R11 | StockRecord 列表，筛选 change_type、from、to。 |
 | POST /admin/products/{id}/stock-adjustments | R16 | quantity_delta、reason、幂等键，返回 StockRecord；库存不可为负。 |
@@ -143,4 +156,15 @@
 | 409 | CREDENTIAL_INVALID / CREDENTIAL_EXPIRED | 凭证无效、已撤销、与订单不符或已过期 |
 | 403 | FEATURE_NOT_AVAILABLE / FORBIDDEN | 业务决策尚未开放，或当前身份没有操作权限 |
 
-商品月限由服务端配置 `BUSINESS_TIMEZONE`（默认且已确认 `Asia/Shanghai`）计算，以写入的 `created_at` 为准。先计算业务月初与下月月初，再转换为 UTC，按 `[month_start_utc, next_month_start_utc)` 对已提交的 `pending` 与 `verified` 订单求 `SUM(quantity)`。`NULL` 表示不限量。同一请求跨月重试仍返回原订单。服务器系统时区、数据库会话时区与会员手机时区均不参与计算。有关加锁及重放语义见[兑换详细设计](exchange-detailed-design.md)。
+月限的订单时间、查询边界和跨月重试见[兑换详细设计](exchange-detailed-design.md#订单时间和查询边界)。
+
+## 消费积分错误
+
+`amount_cents` 为正整数分，积分由服务端按[记账规则](exchange-detailed-design.md#消费积分与退款记账)计算。首次成功写入返回 201。
+
+| HTTP | error.code | 条件 |
+|---|---|---|
+| 404 | NOT_FOUND | 原入账不存在或不可见 |
+| 409 | REFUND_AMOUNT_EXCEEDED | 累计退款金额超过原实付金额 |
+| 409 | POINTS_INSUFFICIENT | 余额不足以完成整笔积分扣回或人工扣减 |
+| 409 | BUSINESS_REFERENCE_CONFLICT / IDEMPOTENCY_CONFLICT | 已登记的业务凭据内容不同，或同键异请求 |
