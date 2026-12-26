@@ -288,6 +288,83 @@ class PointsRecord(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
 
 
+class ConsumptionPointsEvent(Base):
+    __tablename__ = "consumption_points_events"
+    __table_args__ = (
+        CheckConstraint("amount_cents > 0", name="ck_consumption_points_amount"),
+        CheckConstraint(
+            """
+            (event_type = 'credit' AND consumption_reference IS NOT NULL
+             AND consumption_reference ~ '[^[:space:]]' AND refund_reference IS NULL
+             AND original_credit_id IS NULL AND delta_points >= 0)
+            OR
+            (event_type = 'refund' AND refund_reference IS NOT NULL
+             AND refund_reference ~ '[^[:space:]]' AND consumption_reference IS NULL
+             AND original_credit_id IS NOT NULL AND original_credit_id <> id AND delta_points <= 0)
+            """,
+            name="ck_consumption_points_event_shape",
+        ),
+        CheckConstraint(
+            "(delta_points = 0) = (points_record_id IS NULL)",
+            name="ck_consumption_points_record_link",
+        ),
+        UniqueConstraint("points_record_id", name="uq_consumption_points_record"),
+        Index(
+            "uq_consumption_points_credit_reference", "consumption_reference", unique=True,
+            postgresql_where=text("event_type = 'credit'"),
+        ),
+        Index(
+            "uq_consumption_points_refund_reference", "original_credit_id", "refund_reference", unique=True,
+            postgresql_where=text("event_type = 'refund'"),
+        ),
+        Index("ix_consumption_points_member_created", "member_id", text("created_at DESC"), text("id DESC")),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
+    event_type: Mapped[str] = mapped_column(String(16))
+    member_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("members.id", name="fk_consumption_points_member", ondelete="RESTRICT"),
+    )
+    amount_cents: Mapped[int] = mapped_column(BigInteger)
+    delta_points: Mapped[int] = mapped_column(BigInteger)
+    consumption_reference: Mapped[str | None] = mapped_column(Text)
+    refund_reference: Mapped[str | None] = mapped_column(Text)
+    original_credit_id: Mapped[UUID | None] = mapped_column(
+        Uuid, ForeignKey("consumption_points_events.id", name="fk_consumption_points_original", ondelete="RESTRICT"),
+    )
+    points_record_id: Mapped[UUID | None] = mapped_column(
+        Uuid, ForeignKey("points_records.id", name="fk_consumption_points_record", ondelete="RESTRICT"),
+    )
+    operator_account_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("accounts.id", name="fk_consumption_points_operator", ondelete="RESTRICT"),
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+
+class PointsRequestIdempotency(Base):
+    __tablename__ = "points_request_idempotencies"
+    __table_args__ = (
+        CheckConstraint("operation IN ('credit', 'refund')", name="ck_points_request_operation"),
+        CheckConstraint(
+            """idempotency_key COLLATE "C" ~ '^[A-Za-z0-9._:-]+$'""", name="ck_points_request_key_format",
+        ),
+        CheckConstraint("octet_length(request_fingerprint) = 32", name="ck_points_request_fingerprint_size"),
+        UniqueConstraint("operation", "actor_account_id", "idempotency_key", name="uq_points_request_scope"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
+    operation: Mapped[str] = mapped_column(String(16))
+    actor_account_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("accounts.id", name="fk_points_request_actor", ondelete="RESTRICT"),
+    )
+    idempotency_key: Mapped[str] = mapped_column(String(128, collation="C"))
+    request_fingerprint: Mapped[bytes] = mapped_column(LargeBinary)
+    event_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("consumption_points_events.id", name="fk_points_request_event", ondelete="RESTRICT"),
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+
 class FollowupRecord(Base):
     __tablename__ = "followup_records"
     __table_args__ = (

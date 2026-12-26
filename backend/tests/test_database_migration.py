@@ -7,24 +7,32 @@ from collections import Counter
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import URL, create_engine, inspect, insert, update
+from sqlalchemy import URL, create_engine, inspect, insert, select, update
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import DBAPIError, OperationalError
 
-from app.db.models import Account, Base, ExchangeOrder, Member, Product, RedemptionCredential
+from app.db.models import (
+    Account, Base, ConsumptionPointsEvent, ExchangeOrder, Member, OperationLog, PointsAccount, PointsRecord,
+    PointsRequestIdempotency, Product, RedemptionCredential,
+)
 
 BACKEND = Path(__file__).resolve().parents[1]
 FROZEN_SQL = BACKEND.parent / "sql" / "database-v1.sql"
 REVISION = "0001_frozen_schema"
+POINTS_REVISION = "0002_consumption_points"
+POINTS_TABLES = {"consumption_points_events", "points_request_idempotencies"}
 SNAPSHOT = BACKEND / "alembic" / "versions" / f"{REVISION}.sql"
 
 
 def test_frozen_revision_snapshot() -> None:
     assert SNAPSHOT.read_text(encoding="utf-8") == FROZEN_SQL.read_text(encoding="utf-8")
-    assert len(Base.metadata.tables) == 18
-    assert sum(len(table.columns) for table in Base.metadata.tables.values()) == 186
+    frozen_tables = [table for table in Base.metadata.tables.values() if table.name not in POINTS_TABLES]
+    assert len(frozen_tables) == 18
+    assert sum(len(table.columns) for table in frozen_tables) == 186
+    assert POINTS_TABLES <= set(Base.metadata.tables)
 
 
 @pytest.fixture
@@ -36,7 +44,8 @@ def isolated_postgres() -> Iterator[tuple[Engine, Engine, Engine]]:
     container = subprocess.check_output(
         [
             "docker", "run", "--rm", "-d", "-p", "127.0.0.1::5432",
-            "-e", "POSTGRES_PASSWORD", "-e", "POSTGRES_DB=sunshine_migration_test", "postgres:16",
+            "-e", "POSTGRES_PASSWORD", "-e", "POSTGRES_DB=sunshine_migration_test",
+            os.environ.get("SUNSHINE_TEST_POSTGRES_IMAGE", "postgres:16"),
         ],
         env={**os.environ, "POSTGRES_PASSWORD": password},
         text=True,
@@ -151,12 +160,13 @@ def read_schema(connection: Connection) -> dict[str, list[tuple]]:
     }
 
 
-def assert_ledger_triggers(connection: Connection) -> None:
-    for table in ("points_records", "product_stock_records"):
+def assert_ledger_triggers(connection: Connection, *tables: str) -> None:
+    for table in tables:
         for sql in (
-            f"UPDATE {table} SET reason = NULL WHERE false",
+            f"UPDATE {table} SET id = id WHERE false",
             f"DELETE FROM {table} WHERE false",
-            f"TRUNCATE {table}",
+            # Include dependent tables so PostgreSQL reaches the append-only trigger.
+            f"TRUNCATE {table} CASCADE",
         ):
             with pytest.raises(DBAPIError) as caught, connection.begin_nested():
                 connection.exec_driver_sql(sql)
@@ -197,6 +207,73 @@ def assert_redemption_constraints(connection: Connection) -> None:
         connection.execute(consume.where(RedemptionCredential.id == second))
 
 
+def assert_consumption_points_constraints(
+    connection: Connection, member_id: UUID, operator_id: UUID, record_id: UUID,
+) -> None:
+    event = insert(ConsumptionPointsEvent).returning(ConsumptionPointsEvent.id)
+    credit = {
+        "event_type": "credit", "amount_cents": 100, "member_id": member_id,
+        "operator_account_id": operator_id, "consumption_reference": "receipt-1",
+        "delta_points": 10, "points_record_id": record_id,
+    }
+    credit_id = connection.execute(event.values(**credit)).scalar_one()
+    other_credit_id = connection.execute(event.values(**{
+        **credit, "consumption_reference": "receipt-2", "amount_cents": 9,
+        "delta_points": 0, "points_record_id": None,
+    })).scalar_one()
+    refund = {
+        "event_type": "refund", "amount_cents": 1, "member_id": member_id,
+        "operator_account_id": operator_id, "refund_reference": "refund-1",
+        "delta_points": 0, "original_credit_id": credit_id,
+    }
+    refund_id = connection.execute(event.values(**refund)).scalar_one()
+    connection.execute(event.values(**{**refund, "original_credit_id": other_credit_id}))
+
+    for values, constraint in (
+        ({**credit, "consumption_reference": "receipt-2", "delta_points": 0, "points_record_id": None},
+         "uq_consumption_points_credit_reference"),
+        ({**credit, "consumption_reference": "receipt-3"}, "uq_consumption_points_record"),
+        (refund, "uq_consumption_points_refund_reference"),
+        ({**refund, "amount_cents": 0}, "ck_consumption_points_amount"),
+        ({**refund, "event_type": "unknown"}, "ck_consumption_points_event_shape"),
+        ({**refund, "refund_reference": None}, "ck_consumption_points_event_shape"),
+        ({**refund, "refund_reference": " \t"}, "ck_consumption_points_event_shape"),
+        ({**refund, "original_credit_id": None}, "ck_consumption_points_event_shape"),
+        ({**refund, "original_credit_id": uuid4()}, "fk_consumption_points_original"),
+        ({**credit, "delta_points": -10}, "ck_consumption_points_event_shape"),
+        ({**refund, "delta_points": 1, "points_record_id": record_id}, "ck_consumption_points_event_shape"),
+        ({**refund, "delta_points": -1}, "ck_consumption_points_record_link"),
+        ({**refund, "points_record_id": record_id}, "ck_consumption_points_record_link"),
+    ):
+        with pytest.raises(DBAPIError, match=constraint), connection.begin_nested():
+            connection.execute(event.values(**values))
+
+    request = insert(PointsRequestIdempotency)
+    binding = {
+        "operation": "credit", "actor_account_id": operator_id, "idempotency_key": "Key.1",
+        "request_fingerprint": bytes(32), "event_id": credit_id,
+    }
+    connection.execute(request.values(**binding))
+    connection.execute(request.values(**{**binding, "idempotency_key": "key.1"}))
+    connection.execute(request.values(**{**binding, "operation": "refund", "event_id": refund_id}))
+    other_operator = connection.execute(insert(Account).returning(Account.id)).scalar_one()
+    connection.execute(request.values(**{**binding, "actor_account_id": other_operator}))
+    assert len(connection.scalars(
+        select(PointsRequestIdempotency.id).where(PointsRequestIdempotency.event_id == credit_id),
+    ).all()) == 3
+
+    for values, constraint in (
+        (binding, "uq_points_request_scope"),
+        ({**binding, "operation": "adjust"}, "ck_points_request_operation"),
+        ({**binding, "idempotency_key": "bad key"}, "ck_points_request_key_format"),
+        ({**binding, "idempotency_key": "bad-fingerprint", "request_fingerprint": bytes(31)},
+         "ck_points_request_fingerprint_size"),
+        ({**binding, "idempotency_key": "missing-event", "event_id": uuid4()}, "fk_points_request_event"),
+    ):
+        with pytest.raises(DBAPIError, match=constraint), connection.begin_nested():
+            connection.execute(request.values(**values))
+
+
 def test_upgrade_rollback_and_schema_parity(isolated_postgres: tuple[Engine, Engine, Engine]) -> None:
     migrated, reference, orm = isolated_postgres
     with reference.begin() as connection:
@@ -212,22 +289,53 @@ def test_upgrade_rollback_and_schema_parity(isolated_postgres: tuple[Engine, Eng
     with orm.begin() as connection:
         Base.metadata.create_all(connection)
         orm_schema = read_schema(connection)
-    for section in ("tables", "columns", "constraints", "indexes"):
-        assert orm_schema[section] == expected[section], section
-
     offline_sql = run_alembic(migrated, "upgrade", "head", "--sql")
     assert "RAISE EXCEPTION 'Ledger % is append-only'" in offline_sql
     assert "CREATE TRIGGER stock_records_append_only" in offline_sql
+    assert "CREATE TRIGGER consumption_points_events_append_only" in offline_sql
+
+    run_alembic(migrated, "upgrade", REVISION)
+    with migrated.begin() as connection:
+        assert read_schema(connection) == expected
+        account_id = connection.execute(insert(Account).returning(Account.id)).scalar_one()
+        member_id = connection.execute(insert(Member).values(
+            account_id=account_id, member_no="points-member", name="Points Member",
+            birthday=date(2000, 1, 1), phone_ciphertext=b"test", phone_search_hash=b"test",
+            register_source="direct",
+        ).returning(Member.id)).scalar_one()
+        connection.execute(insert(PointsAccount).values(member_id=member_id, balance=10, total_earned=10))
+        record_id = connection.execute(insert(PointsRecord).values(
+            member_id=member_id, delta_points=10, balance_before=0, balance_after=10, record_type="earn",
+            source_type="legacy", idempotency_key="legacy-credit", request_fingerprint=bytes(32),
+        ).returning(PointsRecord.id)).scalar_one()
+        connection.execute(insert(OperationLog).values(
+            actor_account_id=account_id, actor_role="admin", action="legacy_test", module="points",
+        ))
+        tables_with_data = (Account, Member, PointsAccount, PointsRecord, OperationLog)
+        existing_rows = [connection.execute(select(table)).all() for table in tables_with_data]
 
     run_alembic(migrated, "upgrade", "head")
-    assert REVISION in run_alembic(migrated, "current")
+    assert POINTS_REVISION in run_alembic(migrated, "current")
     run_alembic(migrated, "check")
     run_alembic(migrated, "upgrade", "head")
     with migrated.connect() as connection:
-        assert read_schema(connection) == expected
-        assert connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalars().all() == [REVISION]
-        assert_ledger_triggers(connection)
+        head = read_schema(connection)
+        for section in ("tables", "columns", "constraints", "indexes"):
+            assert head[section] == orm_schema[section], section
+        for section, rows in head.items():
+            assert [row for row in rows if row[0] not in POINTS_TABLES] == expected[section], section
+        assert {name for (name,) in head["tables"]} - {name for (name,) in expected["tables"]} == POINTS_TABLES
+        assert connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalars().all() == [POINTS_REVISION]
+        assert [connection.execute(select(table)).all() for table in tables_with_data] == existing_rows
+        assert_ledger_triggers(connection, "points_records", "product_stock_records", "consumption_points_events")
         assert_redemption_constraints(connection)
+        assert_consumption_points_constraints(connection, member_id, account_id, record_id)
+
+    run_alembic(migrated, "downgrade", REVISION)
+    assert REVISION in run_alembic(migrated, "current")
+    with migrated.connect() as connection:
+        assert read_schema(connection) == expected
+        assert [connection.execute(select(table)).all() for table in tables_with_data] == existing_rows
 
     run_alembic(migrated, "downgrade", "base")
     with migrated.connect() as connection:
@@ -236,6 +344,6 @@ def test_upgrade_rollback_and_schema_parity(isolated_postgres: tuple[Engine, Eng
         assert connection.exec_driver_sql("SELECT version_num FROM alembic_version").first() is None
 
     run_alembic(migrated, "upgrade", "head")
-    assert REVISION in run_alembic(migrated, "current")
+    assert POINTS_REVISION in run_alembic(migrated, "current")
     with migrated.connect() as connection:
-        assert read_schema(connection) == expected
+        assert read_schema(connection) == head

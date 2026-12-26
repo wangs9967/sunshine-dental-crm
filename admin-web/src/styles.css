@@ -102,3 +102,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid #2878d8; outline-offs
   .login-brand .brand { flex-direction: row; align-items: center; }
   .login-brand .brand span { font-size: 14px; margin-top: 2px; }
 }
+.points-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+.points-ledger-row { display: grid; align-items: center; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 16px; }
+.points-ledger-row > * { overflow-wrap: anywhere; }

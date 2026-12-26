@@ -23,7 +23,7 @@ V1.0 目标契约。所有路径以 `/api/v1` 开头，当前已注册接口以�
 | 人工积分调整 | `points_records.idempotency_key` 全表唯一，服务端键按操作类型、认证账号及请求头派生 | `member_id`、`delta_points`、`reason` |
 | 人工库存调整 | `product_stock_records.idempotency_key` 全表唯一，服务端键按操作类型、认证账号及请求头派生 | 路径中的 `product_id`、`quantity_delta`、`reason` |
 
-服务端先验证当前身份与操作权限，并比较规范化请求摘要。在同一范围内，同键同请求返回首次成功写入的资源（HTTP 200），同键异请求返回 HTTP 409 `IDEMPOTENCY_CONFLICT`。不同会员、不同后台账号或不同操作可以独立使用相同请求头。事务回滚不占键，网络超时可用原键和原请求重试。键的派生与摘要见[兑换详细设计](exchange-detailed-design.md#兑换事务与流水)。
+服务端先验证当前身份与操作权限，并比较规范化请求摘要。在上表规定的唯一范围内，同键同请求返回首次成功写入的资源（HTTP 200），同键异请求返回 HTTP 409 `IDEMPOTENCY_CONFLICT`。同一后台账号在同一积分操作中换会员属于更改请求内容。事务回滚不占键，网络超时可用原键和原请求重试。键的派生与摘要见[兑换详细设计](exchange-detailed-design.md#兑换事务与流水)。
 
 消费和退款另按[业务规则规定的凭据号范围](business-rules.md#积分与消费退款)防止换键或换操作者重复入账。已成功登记且业务内容一致时返回原事件（HTTP 200），同一业务凭据的内容不一致时返回 HTTP 409 `BUSINESS_REFERENCE_CONFLICT`。
 
@@ -59,7 +59,7 @@ V1.0 目标契约。所有路径以 `/api/v1` 开头，当前已注册接口以�
 | GET /members/me | R2 | 返回本人 Member。 |
 | PATCH /members/me | R3 | 允许字段和手机号验证按业务确认开放。当前冻结为不可提交，开放后返回 Member。 |
 | GET /members/me/points | R2 | 本人 PointsAccount。 |
-| GET /members/me/points-records | R2 | 本人 PointsRecord 列表，筛选 record_type。 |
+| GET /members/me/points-records | R2 | 本人 PointsRecord 列表，筛选 record_type。可按 direction=increase 或 decrease 筛选积分增减，包含对应方向的人工调整。 |
 
 ### 会话基础设施
 
@@ -119,11 +119,11 @@ V1.0 目标契约。所有路径以 `/api/v1` 开头，当前已注册接口以�
 | GET /admin/assignments | R7 | 归属列表，含 id、member_id、staff_id、staff_name、is_current、bind_source、started_at、ended_at、change_reason、operator_account_id，筛选 member_id、staff_id、is_current。指定会员且 is_current=true 时，空列表表示当前无负责人。staff_name 为对应员工档案的姓名，转移响应的 current_assignment 同样包含该字段。 |
 | GET /admin/assignments/candidates | R7 | 按姓名排序的在职候选列表，筛选账号启用的 employee 角色档案。每项仅含 id、display_name，支持 q 按姓名查询。 |
 | GET /admin/followups | R11 | Followup 列表，筛选 member_id、staff_id、contact_type、from、to。客户操作复用 /customers 路径。 |
-| GET /admin/points/accounts、GET /admin/points/records | R11 | PointsAccount 或 PointsRecord 列表，筛选 member_id，流水另可筛选 record_type、from、to。 |
+| GET /admin/points/accounts、GET /admin/points/records | R11 | PointsAccount 或 PointsRecord 列表，另含 member_name、member_no。筛选 member_id，流水另可筛选 record_type、from、to，时间采用左闭右开区间。 |
 | POST /admin/points/adjustments | R14 | member_id、非零 delta_points、必填 reason 及幂等键。成功返回含变动前后余额的 PointsRecord。 |
-| GET /admin/points/consumption-credits | R11 | 在积分管理中按会员或原入账 ID 查询消费及关联退款的业务事件，包含零积分事件。 |
-| POST /admin/points/consumption-credits | R14 | member_id、consumption_reference、amount_cents 及幂等键。返回消费积分事件。 |
-| POST /admin/points/consumption-credits/{id}/refunds | R14 | 路径 id 为原入账事件 ID。提交 refund_reference、amount_cents 及幂等键，返回退款积分事件。 |
+| GET /admin/points/consumption-credits | R11 | 按 member_id 或 original_credit_id 查询消费及关联退款的业务事件，包含零积分事件。 |
+| POST /admin/points/consumption-credits | R14 | member_id、consumption_reference、amount_cents 及幂等键。消费凭据号去首尾空白后须为 1–512 个字符。返回消费积分事件。 |
+| POST /admin/points/consumption-credits/{id}/refunds | R14 | 路径 id 为原入账事件 ID。提交 refund_reference、amount_cents 及幂等键。退款凭据号去首尾空白后须为 1–512 个字符。返回含 original_credit_id 的退款积分事件。 |
 | GET /admin/products、GET /admin/products/{id} | R11 | 商品后台列表或详情，列表按 q、status、category 筛选。 |
 | POST /admin/products、PATCH /admin/products/{id} | R15 | 创建或编辑名称、分类、图片对象键、描述、points_price、per_user_monthly_limit、sort_order。创建时状态由服务端设为 `draft`，月限缺省或为 null 表示不限量。更新带 expected_version，可手动变更上下架状态。PATCH 省略月限保留原值，显式 null 清除限额。返回 Product，库存变动走库存调整契约。 |
 | POST /admin/product-images/upload-tickets | R15 | content_type、size，返回短时上传凭据、对象键和 expires_at。商品保存时只接受已授权且归本项目的对象键。 |
@@ -160,11 +160,12 @@ V1.0 目标契约。所有路径以 `/api/v1` 开头，当前已注册接口以�
 
 ## 消费积分错误
 
-`amount_cents` 为正整数分，积分由服务端按[记账规则](exchange-detailed-design.md#消费积分与退款记账)计算。首次成功写入返回 201。
+消费和退款的请求及响应均以 JSON 正整数传输 `amount_cents`，单位为分，范围为 1 至 9007199254740991（JavaScript 安全整数上界）。超出传输范围的请求返回 HTTP 422 `VALIDATION_ERROR`。积分由服务端按[记账规则](exchange-detailed-design.md#消费积分与退款记账)计算。首次成功写入返回 201。
 
 | HTTP | error.code | 条件 |
 |---|---|---|
 | 404 | NOT_FOUND | 原入账不存在或不可见 |
 | 409 | REFUND_AMOUNT_EXCEEDED | 累计退款金额超过原实付金额 |
 | 409 | POINTS_INSUFFICIENT | 余额不足以完成整笔积分扣回或人工扣减 |
+| 409 | POINTS_ACCOUNT_INCONSISTENT / POINTS_LIMIT_EXCEEDED | 账户余额与累计值不一致、退款累计积分记录不一致，或入账后的累计积分超出存储范围 |
 | 409 | BUSINESS_REFERENCE_CONFLICT / IDEMPOTENCY_CONFLICT | 已登记的业务凭据内容不同，或同键异请求 |

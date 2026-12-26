@@ -16,6 +16,7 @@ const WorkspacePage = lazy(() => import('./pages/WorkspacePage'));
 const DirectoryPage = lazy(() => import('./pages/DirectoryPage'));
 const AssignmentsPage = lazy(() => import('./pages/AssignmentsPage'));
 const FollowupPage = lazy(() => import('./pages/FollowupPage'));
+const PointsPage = lazy(() => import('./pages/PointsPage'));
 type Navigate = (path: string, event?: MouseEvent<HTMLAnchorElement>) => void;
 export type { Navigate };
 
@@ -96,6 +97,8 @@ function AdminLayout({ role, path, navigate, onLogout, session, onExpired }: {
                   : route.entry.path === '/assignments' ? <AssignmentsPage session={session} onExpired={onExpired} />
                   : route.entry.path === '/followups' ? <FollowupPage key={path} tasks={routePath(path) === '/tasks'}
                       session={session} onExpired={onExpired} />
+                  : route.entry.path === '/points/accounts' && session ? <PointsPage key={routePath(path)}
+                      records={routePath(path) === '/points/records'} session={session} onExpired={onExpired} />
                   : <WorkspacePage key={path} title={title} dashboard={route.entry.path === '/dashboard'}
                       searchable={route.title === route.entry.title && route.entry.path !== '/settings'} navigate={navigate} />}
               </Suspense>

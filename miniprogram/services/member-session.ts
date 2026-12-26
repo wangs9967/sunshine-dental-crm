@@ -13,6 +13,9 @@ type Session = {
 type Registration = { name: string; birthday: string; phone: string };
 type RegistrationResult = { session: Session; source_status: 'none' | 'bound' | 'invalid' };
 type Points = { balance: string };
+export type PointsSummary = Points & { total_earned: string; total_spent: string };
+export type PointsRecord = { id: string; delta_points: string; source_type: string; created_at: string };
+export type PointsDirection = '' | 'increase' | 'decrease';
 
 export type MemberProfile = {
   id: string;
@@ -134,6 +137,15 @@ export async function submitRegistration(form: Registration): Promise<Registrati
 
 export async function loadPoints(): Promise<string> {
   return (await authorized<Points>('/members/me/points', 'GET')).balance;
+}
+
+export function loadPointsSummary(): Promise<PointsSummary> {
+  return authorized<PointsSummary>('/members/me/points', 'GET');
+}
+
+export function loadPointsRecords(page: number, direction: PointsDirection) {
+  return authorized<{ items: PointsRecord[]; total: number }>('/members/me/points-records', 'GET',
+    direction ? { page, direction } : { page });
 }
 
 export function loadMemberProfile(): Promise<MemberProfile> {

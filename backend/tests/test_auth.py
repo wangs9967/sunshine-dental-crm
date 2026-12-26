@@ -61,7 +61,7 @@ def isolated_auth_services() -> Generator[tuple[Engine, int], None, None]:
     password = secrets.token_urlsafe(24)
     with (
         container(
-            "postgres:16", 5432, "-e", "POSTGRES_PASSWORD",
+            os.environ.get("SUNSHINE_TEST_POSTGRES_IMAGE", "postgres:16"), 5432, "-e", "POSTGRES_PASSWORD",
             env={**os.environ, "POSTGRES_PASSWORD": password},
         ) as pg_port,
         container("redis:7-alpine", 6379) as redis_port,
@@ -83,7 +83,8 @@ def isolated_auth_services() -> Generator[tuple[Engine, int], None, None]:
             tables = (
                 "accounts", "members", "staff_profiles", "operation_logs", "employee_qr_tokens",
                 "customer_assignments", "customer_status", "points_accounts",
-                "followup_tasks", "followup_records", "products", "exchange_orders",
+                "followup_tasks", "followup_records", "products", "exchange_orders", "points_records",
+                "consumption_points_events", "points_request_idempotencies",
             )
             Base.metadata.create_all(engine, tables=[Base.metadata.tables[name] for name in tables])
             yield engine, redis_port

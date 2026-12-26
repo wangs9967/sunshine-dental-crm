@@ -10,7 +10,7 @@ const staff = {
 };
 const envelope = (data: unknown) => Response.json({ success: true, data });
 const authenticated = (role: string) => envelope({
-  selected_role: role, access_token: 'local-fixture', refresh_token: 'local-refresh', expires_in: 600,
+  account_id: 'test-account', selected_role: role, access_token: 'local-fixture', refresh_token: 'local-refresh', expires_in: 600,
 });
 
 test.each(['admin', 'manager'])('%s sees its permitted staff controls', async (role) => {

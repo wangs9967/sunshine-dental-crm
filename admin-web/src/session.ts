@@ -20,6 +20,7 @@ export function writeDemoRole(role?: AdminRole) {
 }
 
 type SessionData = {
+  account_id: string;
   access_token: string;
   refresh_token: string;
   expires_in: number;
@@ -55,6 +56,7 @@ async function authRequest(path: string, body?: object, accessToken?: string): P
 function sessionData(data: unknown): SessionData {
   const value = data as Partial<SessionData> | undefined;
   if (!isAdminRole(value?.selected_role) || typeof value.access_token !== 'string' || !value.access_token
+    || typeof value.account_id !== 'string' || !value.account_id
     || typeof value.refresh_token !== 'string' || !value.refresh_token
     || typeof value.expires_in !== 'number' || !Number.isFinite(value.expires_in) || value.expires_in <= 0) {
     throw new AuthError(503);
@@ -105,7 +107,9 @@ export class AdminSession {
   private rotate(): Promise<void> {
     this.#refresh ??= authRequest('refresh', { refresh_token: this.#session.refresh_token })
       .then((data) => {
-        this.#session = sessionData(data);
+        const renewed = sessionData(data);
+        if (renewed.account_id !== this.#session.account_id) throw new AuthError(401);
+        this.#session = renewed;
         this.#refreshAt = this.refreshTime(this.#session);
       })
       .finally(() => { this.#refresh = undefined; });
@@ -118,6 +122,22 @@ export class AdminSession {
 
   async read<T>(path: string, signal: AbortSignal): Promise<T> {
     return this.request<T>('/admin' + path, { signal });
+  }
+
+  async adjustPoints({ member_id, delta_points, reason }: {
+    member_id: string; delta_points: string; reason: string;
+  }): Promise<void> {
+    const body = JSON.stringify({ member_id, delta_points, reason });
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body));
+    const fingerprint = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    const storage = window.sessionStorage;
+    const pending = `sunshine-points-adjust:${this.#session.account_id}:${fingerprint}`;
+    const stored = storage.getItem(pending);
+    const key = stored ?? crypto.randomUUID();
+    if (!stored) storage.setItem(pending, key);
+
+    await this.request('/admin/points/adjustments', { method: 'POST', body }, key);
+    if (storage.getItem(pending) === key) storage.removeItem(pending);
   }
 
   async followupTasks<T>(query: string, signal: AbortSignal): Promise<T> {
@@ -142,13 +162,14 @@ export class AdminSession {
     });
   }
 
-  private async request<T>(path: string, init: RequestInit): Promise<T> {
+  private async request<T>(path: string, init: RequestInit, idempotencyKey?: string): Promise<T> {
     const send = (token: string) => fetch('/api/v1' + path, {
       cache: 'no-store', credentials: 'omit', redirect: 'error',
       ...init,
       headers: {
         Authorization: `Bearer ${token}`,
         ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
       },
     });
     const firstToken = this.#session.access_token;

@@ -7,7 +7,9 @@ test.each(['admin', 'manager'])('%s uses the followup API and preserves conflict
   const success = (data: unknown) => Response.json({ success: true, data });
   const page = { items: [], page: 1, page_size: 20, total: 0 };
   const fetch = vi.fn()
-    .mockResolvedValueOnce(success({ selected_role: role, access_token: 'test-access', refresh_token: 'test-refresh', expires_in: 600 }))
+    .mockResolvedValueOnce(success({
+      account_id: 'test-account', selected_role: role, access_token: 'test-access', refresh_token: 'test-refresh', expires_in: 600,
+    }))
     .mockResolvedValueOnce(success(page))
     .mockResolvedValueOnce(success(page))
     .mockResolvedValueOnce(success({ id: 'task' }))

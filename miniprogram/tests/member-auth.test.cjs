@@ -210,6 +210,27 @@ test('points come from the API and logout revokes the session before returning t
   assert.equal(env.routes.at(-1), '/pages/auth/index');
 });
 
+test('points detail loads current totals and filters actual ledger changes', async () => {
+  const summary = { balance: '9007199254740993', total_earned: '9007199254741993', total_spent: '1000' };
+  const adjustment = { id: 'record-1', delta_points: '-1000', source_type: 'manual_adjustment', created_at: '2026-11-09T03:10:00Z' };
+  const env = harness([{ data: realSession }, { data: summary },
+    { data: { items: [adjustment], total: 1 } }, { data: { items: [adjustment], total: 1 } }]);
+  await env.session.loginWithWechat();
+  const page = env.page('pages/points/index.ts');
+  await page.onShow();
+  assert.equal(page.data.summary.balance, '9,007,199,254,740,993');
+  assert.equal(page.data.summary.total_earned, '9,007,199,254,741,993');
+  assert.equal(page.data.summary.total_spent, '1,000');
+  assert.equal(page.data.records[0].delta_points, '-1,000');
+  assert.equal(page.data.records[0].title, '人工积分调整');
+  assert.equal(page.data.records[0].gain, false);
+  assert.equal(page.data.records[0].time, '2026-11-09 11:10');
+  await page.changeDirection({ currentTarget: { dataset: { direction: 'decrease' } } });
+  assert.equal(page.data.summary.balance, '9,007,199,254,740,993');
+  assert.equal(env.requests.at(-1).data.direction, 'decrease');
+  assert.equal(env.requests.at(-1).header.Authorization, 'Bearer fixture-access');
+});
+
 test('a balance request from a logged-out session cannot retry with a new login', async () => {
   let pendingRequest;
   const env = harness([

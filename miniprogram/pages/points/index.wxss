@@ -1,0 +1,23 @@
+.points-page { padding: 78rpx 35rpx calc(130rpx + env(safe-area-inset-bottom)); }
+.points-header { display: flex; align-items: center; gap: 28rpx; font-size: 38rpx; font-weight: 700; }
+.points-back { margin: 0; padding: 0 12rpx 0 0; background: transparent; font-size: 46rpx; line-height: 1; color: inherit; }
+.points-back::after, .points-filter::after { border: 0; }
+.points-caption { margin: 14rpx 8rpx 38rpx; color: #65788c; font-size: 21rpx; }
+.points-summary { background: #2878d8; color: white; border-radius: 35rpx; padding: 36rpx 38rpx; font-size: 21rpx; }
+.points-balance { font-size: 58rpx; font-weight: 700; margin: 13rpx 0 16rpx; overflow-wrap: anywhere; }
+.points-totals { display: grid; grid-template-columns: 1fr 1fr; gap: 14rpx; font-size: 19rpx; }
+.points-title { margin: 56rpx 8rpx 24rpx; font-size: 33rpx; font-weight: 700; }
+.points-filters { display: flex; gap: 15rpx; margin: 0 8rpx 42rpx; }
+.points-filter { margin: 0; min-width: 111rpx; padding: 0 18rpx; border-radius: 25rpx; background: white; color: #65788c; font-size: 20rpx; line-height: 50rpx; }
+.points-filters .points-selected { background: #eaf3ff; color: #2878d8; }
+.points-row { min-height: 140rpx; box-sizing: border-box; padding: 22rpx 95rpx 22rpx 30rpx; margin-bottom: 23rpx; border: 1px solid #e6edf4; border-radius: 27rpx; background: white; display: flex; gap: 18rpx; align-items: center; justify-content: space-between; }
+.points-row-title { font-weight: 500; font-size: 25rpx; }
+.points-time { margin-top: 18rpx; color: #65788c; font-size: 20rpx; }
+.points-gain, .points-spend { font-size: 29rpx; font-weight: 700; overflow-wrap: anywhere; }
+.points-gain { color: #27a783; }
+.points-spend { color: #e56b6f; }
+.points-state { text-align: center; margin: 36rpx 0; color: #65788c; }
+.points-state-action { margin-top: 15rpx; }
+.points-tabs { position: fixed; bottom: 0; left: 0; right: 0; padding: 8rpx 0 calc(10rpx + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(4, 1fr); background: white; text-align: center; color: #65788c; font-size: 20rpx; }
+.points-tab-icon { display: block; font-size: 32rpx; }
+.points-tabs .points-active { color: #2878d8; }

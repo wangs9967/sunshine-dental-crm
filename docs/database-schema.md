@@ -1,12 +1,12 @@
 # V1.0 数据库设计
 
-第二阶段最终评审稿。PostgreSQL 16，单门店。数据库结构以 [PostgreSQL DDL](../sql/database-v1.sql)、[字段字典](../sql/database-schema.md)及 [ER 图](../sql/database-er.mmd)为同一基线。数据模型含 18 张业务表。
+PostgreSQL 16，单门店。[PostgreSQL DDL](../sql/database-v1.sql)、[字段字典](../sql/database-schema.md)及 [ER 图](../sql/database-er.mmd)对应 `0001_frozen_schema` 的 18 张业务表。当前结构由 Alembic 管理，[`0002_consumption_points`](../backend/alembic/versions/0002_consumption_points.py)在冻结基线上新增两张积分账务表。
 
 | 域 | 表 |
 |---|---|
 | 账号和会员 | accounts、staff_profiles、members、employee_qr_tokens |
 | 客户运营 | customer_assignments、customer_status、customer_tags、member_tag_relations、followup_records、followup_tasks |
-| 积分 | points_accounts、points_records |
+| 积分 | points_accounts、points_records、consumption_points_events、points_request_idempotencies |
 | 商城和核销 | products、exchange_orders、product_stock_records、redemption_credentials |
 | 配置和审计 | system_configs、operation_logs |
 
@@ -18,7 +18,9 @@
 
 ## 积分、商品、订单和凭证
 
-- 积分账户和商品库存是当前快照。变更必须分别写 points_records 和 product_stock_records。两类流水只可追加。数据库用触发器拒绝更新、删除和清空，应用角色只授予查询和追加权限。
+- 积分账户和商品库存是当前快照。非零变更分别写 points_records 和 product_stock_records。两类流水只可追加。数据库用触发器拒绝更新、删除和清空，应用角色只授予查询和追加权限。积分写入锁定会员积分账户行，`total_earned` 累计成功加分，`total_spent` 累计成功扣分（含退款扣回、兑换及人工减分），`balance = total_earned - total_spent`。
+- `consumption_points_events` 追加记录消费和退款的整数分金额、凭据号、积分结果及操作人。退款关联原消费事件。单门店消费凭据号唯一，退款凭据号在原消费下唯一。非零事件必须关联其唯一的积分流水，零积分事件的流水外键为空。
+- `points_request_idempotencies` 按操作类型、认证账号及幂等键唯一，保存请求摘要并指向消费或退款事件。同一事件可绑定多个键。人工调分使用积分流水的唯一派生键和请求摘要。
 - 订单关联会员和商品，保留下单快照、数量和积分成本。两类兑换流水分别以 `exchange_order_id` 外键指向订单，每个订单最多各有一条扣减流水。FastAPI 服务在同一事务校验订单与流水的会员、商品、金额及数量一致，并保证两条流水同时落库。
 - 库存流水覆盖初始入库、人工调整、兑换扣减。商品初始库存为零，正值初始入库也必须记账；当前后台通过库存调整入口增加或减少库存。核销更新订单与凭证并写操作审计，不再次扣减积分和库存。
 - 兑换订单长期有效，状态仅为 `pending`、`verified`。动态核销凭证有效期为 300 秒，凭证过期不改变订单状态。凭证与订单一对多，同一订单最多一条未关闭凭证和一条已消费凭证。换码事务先作废旧凭证，再签发新凭证。只存凭证摘要。核销时锁订单、重读凭证并原子写消费人、时间及订单核销结果。签发和核销权限见[权限矩阵](permissions.md)，订单履约规则见[业务规则](business-rules.md#商品与兑换履约)。

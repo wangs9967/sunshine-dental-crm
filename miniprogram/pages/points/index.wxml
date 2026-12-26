@@ -1,1 +1,31 @@
-<workspace-shell />
+<view class="points-page">
+  <view class="points-header"><button class="points-back" aria-label="返回" bindtap="back">‹</button><text>积分明细</text></view>
+  <view class="points-caption">记录每一次积分获得与使用</view>
+  <block wx:if="{{permitted}}">
+    <view wx:if="{{summary}}" class="points-summary">
+      <text>当前积分</text>
+      <view class="points-balance">{{summary.balance}}</view>
+      <view class="points-totals"><text>累计获得 {{summary.total_earned}}</text><text>累计使用 {{summary.total_spent}}</text></view>
+    </view>
+    <view class="points-title">积分记录</view>
+    <view class="points-filters">
+      <button class="points-filter {{direction === '' ? 'points-selected' : ''}}" data-direction="" bindtap="changeDirection">全部</button>
+      <button class="points-filter {{direction === 'increase' ? 'points-selected' : ''}}" data-direction="increase" bindtap="changeDirection">获得</button>
+      <button class="points-filter {{direction === 'decrease' ? 'points-selected' : ''}}" data-direction="decrease" bindtap="changeDirection">使用</button>
+    </view>
+    <view wx:for="{{records}}" wx:key="id" class="points-row">
+      <view><view class="points-row-title">{{item.title}}</view><view class="points-time">{{item.time}}</view></view>
+      <text class="{{item.gain ? 'points-gain' : 'points-spend'}}">{{item.gain ? '+' : ''}}{{item.delta_points}}</text>
+    </view>
+    <view wx:if="{{loading}}" class="points-state">正在加载积分…</view>
+    <view wx:elif="{{error}}" class="points-state">{{error}} <button class="points-state-action" bindtap="retry">重试</button></view>
+    <view wx:elif="{{!records.length}}" class="points-state">暂无积分记录</view>
+  </block>
+  <view wx:else class="points-state">请先登录查看积分明细 <button class="points-state-action" bindtap="login">返回登录</button></view>
+  <view wx:if="{{permitted}}" class="points-tabs" aria-label="会员导航">
+    <navigator url="/pages/member/home" open-type="reLaunch"><text class="points-tab-icon">⌂</text>首页</navigator>
+    <navigator url="/pages/mall/index" open-type="reLaunch"><text class="points-tab-icon">◇</text>商城</navigator>
+    <view class="points-active" aria-label="记录，当前页面"><text class="points-tab-icon">▤</text>记录</view>
+    <navigator url="/pages/member/profile" open-type="reLaunch"><text class="points-tab-icon">○</text>我的</navigator>
+  </view>
+</view>

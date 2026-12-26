@@ -1,6 +1,4 @@
 {
-  "navigationBarTitleText": "我的积分",
-  "usingComponents": {
-    "workspace-shell": "/components/workspace/workspace"
-  }
+  "navigationBarTitleText": "积分明细",
+  "navigationStyle": "custom"
 }

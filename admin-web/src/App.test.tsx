@@ -65,7 +65,8 @@ test('production mode ignores a forged demo role and a demo flag', async () => {
 
 test('rotates once for concurrent refreshes and calls logout with the latest access token', async () => {
   const session = (suffix: number) => ({
-    access_token: `access-${suffix}`, refresh_token: `refresh-${suffix}`, selected_role: 'manager', expires_in: 600,
+    account_id: 'manager-fixture', access_token: `access-${suffix}`, refresh_token: `refresh-${suffix}`,
+    selected_role: 'manager', expires_in: 600,
   });
   const success = (data: object) => Response.json({ success: true, data });
   const fetch = vi.fn().mockResolvedValueOnce(success(session(1))).mockResolvedValueOnce(success(session(2)))
@@ -87,7 +88,8 @@ test('rotates once for concurrent refreshes and calls logout with the latest acc
 
 test('retries an authenticated directory read with the rotated token and reports denied reads', async () => {
   const session = (suffix: number) => ({
-    access_token: `access-${suffix}`, refresh_token: `refresh-${suffix}`, selected_role: 'admin', expires_in: 600,
+    account_id: 'admin-fixture', access_token: `access-${suffix}`, refresh_token: `refresh-${suffix}`,
+    selected_role: 'admin', expires_in: 600,
   });
   const list = { items: [], page: 1, page_size: 20, total: 0 };
   const fetch = vi.fn()

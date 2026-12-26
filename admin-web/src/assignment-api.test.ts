@@ -5,7 +5,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const success = (data: unknown) => Response.json({ success: true, data });
 const session = (role = 'admin', token = 'initial') => success({
-  selected_role: role, access_token: token, refresh_token: 'refresh-' + token, expires_in: 600,
+  account_id: 'test-account', selected_role: role, access_token: token, refresh_token: 'refresh-' + token, expires_in: 600,
 });
 const failure = (status: number, code: string) => Response.json({
   success: false, error: { code, message: '', details: {} },
