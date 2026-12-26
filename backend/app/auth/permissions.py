@@ -39,8 +39,6 @@ PENDING: dict[Permission, frozenset[Role | None]] = {
     "R3": MEMBER,
     "R10": frozenset({"employee"}),
     "R13": frozenset({"manager"}),
-    "R15": frozenset({"manager"}),
-    "R16": frozenset({"manager"}),
     "R17": frozenset({"manager"}),
     "R17_WRITE": MANAGEMENT,
     "R18": frozenset({"manager"}),

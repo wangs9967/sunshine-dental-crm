@@ -105,3 +105,11 @@ button:focus-visible, a:focus-visible { outline: 2px solid #2878d8; outline-offs
 .points-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
 .points-ledger-row { display: grid; align-items: center; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 16px; }
 .points-ledger-row > * { overflow-wrap: anywhere; }
+.product-list-row { display: grid; grid-template-columns: minmax(12rem, 3fr) 1fr 1fr 1fr auto; gap: 16px; align-items: center; }
+.product-thumb { display: inline-block; flex: none; width: 48px; height: 48px; border-radius: 8px; background: #e8f1fd; object-fit: cover; }
+.product-thumb.alternate { background: #e5f6f3; }
+.product-list-row .product-name { color: #1b2d40; text-align: left; white-space: normal; height: auto; }
+.product-price { color: #2674d0; }
+.product-summary { min-width: 160px; }
+.product-summary strong { display: block; color: #1b2d40; font-size: 20px; margin-top: 4px; }
+@media (max-width: 900px) { .product-list-row { display: flex; flex-wrap: wrap; } }

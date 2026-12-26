@@ -231,6 +231,35 @@ test('points detail loads current totals and filters actual ledger changes', asy
   assert.equal(env.requests.at(-1).header.Authorization, 'Bearer fixture-access');
 });
 
+test('member catalog loads real-session filters, keeps sold-out items and handles an off-shelf detail', async () => {
+  const soldOut = {
+    id: 'catalog-1', name: '护理礼包', in_stock: false, points_price: '680',
+    cover_url: '/api/v1/product-images/products/cover.png', image_urls: [], per_user_monthly_limit: 2,
+  };
+  const env = harness([{ data: realSession }, { data: { balance: '2680' } }, { data: { items: [soldOut], total: 1 } },
+    { data: { items: [soldOut], total: 1 } }, { data: soldOut },
+    { status: 404, error: { code: 'NOT_FOUND', message: '商品不存在' } }]);
+  const catalog = env.page('pages/mall/index.ts');
+  await catalog.onShow();
+  assert.equal(env.requests.length, 0);
+  await env.session.loginWithWechat();
+  await catalog.onShow();
+  assert.equal(catalog.data.balance, '2,680');
+  assert.equal(catalog.data.items[0].in_stock, false);
+  assert.match(catalog.data.items[0].cover_url, /^http:\/\/127\.0\.0\.1:18081\/api\/v1/);
+  catalog.searchInput({ detail: { value: '护理' } });
+  await catalog.submitSearch();
+  assert.equal(env.requests.at(-1).data.q, '护理');
+  assert.equal(env.requests.at(-1).header.Authorization, 'Bearer fixture-access');
+  const detail = env.page('pages/mall/detail.ts');
+  detail.onLoad({ id: soldOut.id });
+  await detail.onShow();
+  assert.equal(detail.data.item.per_user_monthly_limit, 2);
+  await detail.onShow();
+  assert.equal(detail.data.unavailable, true);
+  assert.equal(detail.data.item, null);
+});
+
 test('a balance request from a logged-out session cannot retry with a new login', async () => {
   let pendingRequest;
   const env = harness([

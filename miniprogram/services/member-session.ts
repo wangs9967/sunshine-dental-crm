@@ -16,6 +16,11 @@ type Points = { balance: string };
 export type PointsSummary = Points & { total_earned: string; total_spent: string };
 export type PointsRecord = { id: string; delta_points: string; source_type: string; created_at: string };
 export type PointsDirection = '' | 'increase' | 'decrease';
+export type CatalogProduct = {
+  id: string; name: string; category: string | null; description: string | null;
+  cover_url: string | null; image_urls: string[]; points_price: string;
+  per_user_monthly_limit: number | null; in_stock: boolean;
+};
 
 export type MemberProfile = {
   id: string;
@@ -150,6 +155,16 @@ export function loadPointsRecords(page: number, direction: PointsDirection) {
 
 export function loadMemberProfile(): Promise<MemberProfile> {
   return authorized<MemberProfile>('/members/me', 'GET');
+}
+
+export function loadCatalog(page: number, q: string, category: string) {
+  return authorized<{ items: CatalogProduct[]; total: number }>('/products', 'GET', {
+    page, ...(q && { q }), ...(category && { category }),
+  });
+}
+
+export function loadCatalogProduct(id: string) {
+  return authorized<CatalogProduct>('/products/' + encodeURIComponent(id), 'GET');
 }
 
 export async function logoutMember(): Promise<void> {

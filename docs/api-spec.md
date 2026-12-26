@@ -78,7 +78,7 @@ V1.0 目标契约。所有路径以 `/api/v1` 开头，当前已注册接口以�
 | 方法与路径 | 权限组 | 请求和响应 |
 |---|---|---|
 | GET /members/me/exchange-orders | R2 | 本人 Order 列表，筛选 status。 |
-| GET /products、GET /products/{id} | R2 | 已上架商品列表或详情，零库存返回 `in_stock=false`，列表筛选 category、q。 |
+| GET /products、GET /products/{id} | R2 | 已上架商品列表或详情，零库存返回 `in_stock=false`，列表筛选 category、q。未上架商品详情返回 404。列表按 sort_order 升序排列，以 id 打破并列。 |
 | POST /exchange-orders | R4 | product_id、quantity 和幂等键；返回本人 Order。成本、库存、额度由服务端计算。 |
 | GET /exchange-orders/{id} | R2 | 本人 Order；状态为 pending 时可请求动态凭证。 |
 | POST /exchange-orders/{id}/credentials | R4 | 本人待核销订单，空请求体。返回本次 token、order_id、issued_at、expires_at，有效期见[业务规则](business-rules.md#商品与兑换履约)。响应不缓存。 |
@@ -126,8 +126,9 @@ V1.0 目标契约。所有路径以 `/api/v1` 开头，当前已注册接口以�
 | POST /admin/points/consumption-credits/{id}/refunds | R14 | 路径 id 为原入账事件 ID。提交 refund_reference、amount_cents 及幂等键。退款凭据号去首尾空白后须为 1–512 个字符。返回含 original_credit_id 的退款积分事件。 |
 | GET /admin/products、GET /admin/products/{id} | R11 | 商品后台列表或详情，列表按 q、status、category 筛选。 |
 | POST /admin/products、PATCH /admin/products/{id} | R15 | 创建或编辑名称、分类、图片对象键、描述、points_price、per_user_monthly_limit、sort_order。创建时状态由服务端设为 `draft`，月限缺省或为 null 表示不限量。更新带 expected_version，可手动变更上下架状态。PATCH 省略月限保留原值，显式 null 清除限额。返回 Product，库存变动走库存调整契约。 |
-| POST /admin/product-images/upload-tickets | R15 | content_type、size，返回短时上传凭据、对象键和 expires_at。商品保存时只接受已授权且归本项目的对象键。 |
-| GET /admin/products/{id}/stock-records | R11 | StockRecord 列表，筛选 change_type、from、to。 |
+| POST /admin/product-images/upload-tickets | R15 | content_type、size（字节数），支持 JPEG、PNG、WebP，单张最多 5 MiB，上传时校验实际格式和图片解码结果，像素数不得超过 Pillow 默认的 MAX_IMAGE_PIXELS。返回 object_key、upload_url、upload_token 和 expires_at。凭据与签发账号、图片类型及大小绑定，300 秒内仅能成功使用一次。 |
+| PUT /admin/product-images/{object_key} | R15 | 使用 upload_url，传 Bearer 会话、`X-Upload-Token`、匹配的 Content-Type 和原始图片内容。返回 object_key、url。商品保存时只接受本项目已通过上传校验的对象键。返回的图片地址为 API 同源路径。 |
+| GET /admin/products/{id}/stock-records | R11 | StockRecord 列表，筛选 change_type、from、to，时间采用左闭右开区间。 |
 | POST /admin/products/{id}/stock-adjustments | R16 | quantity_delta、reason、幂等键，返回 StockRecord；库存不可为负。 |
 | GET /admin/exchange-orders、GET /admin/exchange-orders/{id} | R11 | Order 列表或详情，筛选 order_no、member_id、product_id、status、from、to。 |
 | GET /admin/verifications | R11 | 已核销 Order 列表，筛选 verified_by_account_id、from、to（核销时间）。 |

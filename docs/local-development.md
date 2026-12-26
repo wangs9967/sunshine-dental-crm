@@ -27,6 +27,8 @@ uv run --locked uvicorn app.main:app --reload --host 127.0.0.1 --port 18081
 
 `uv sync` 在 `backend/.venv` 安装锁定依赖。连接检查通过实际 SQL 查询和 Redis `PING` 验证依赖服务。另开终端访问 `http://127.0.0.1:18081/health`，预期返回 `{"status":"ok"}`。该端点验证 FastAPI 进程，外部依赖使用前述连接命令检查。空白本地库的初始化、后续升级与回滚见[数据库迁移说明](database-migrations.md)。
 
+验收商品图片上传时，在 `.env` 设置 `PRODUCT_IMAGE_DIRECTORY` 为仓库外的可写绝对路径。部署时将该目录置于持久化卷，多实例应共享该卷并纳入备份。Redis 用于短时上传授权，图片由 API 同源提供。未配置目录时上传接口返回 503。
+
 认证集成测试使用 Docker 启动临时 PostgreSQL 16 和 Redis 7。测试在 backend 目录执行，结束后容器自动清理。
 
 ```powershell

@@ -1,6 +1,4 @@
 {
   "navigationBarTitleText": "商品详情",
-  "usingComponents": {
-    "workspace-shell": "/components/workspace/workspace"
-  }
+  "navigationStyle": "custom"
 }

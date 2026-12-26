@@ -12,6 +12,8 @@ from app.db.session import database_engine
 from app.followups import router as followup_router
 from app.http import install_http_handlers
 from app.points import member_points_router, router as points_router
+from app.product_images import router as product_images_router
+from app.products import router as products_router
 
 
 @asynccontextmanager
@@ -42,6 +44,8 @@ app.include_router(access_router)
 app.include_router(followup_router)
 app.include_router(points_router)
 app.include_router(member_points_router)
+app.include_router(products_router)
+app.include_router(product_images_router)
 
 
 @app.get("/health")

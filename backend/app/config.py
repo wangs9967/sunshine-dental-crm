@@ -21,6 +21,7 @@ class AuthSettings(BaseSettings):
     wechat_app_secret: SecretStr | None = None
     phone_encryption_key: SecretStr | None = None
     phone_lookup_hmac_key: SecretStr | None = None
+    product_image_directory: Path | None = None
     auth_access_ttl_seconds: int = Field(default=600, gt=0, le=900)
     auth_session_ttl_seconds: int = Field(default=604800, gt=0)
 

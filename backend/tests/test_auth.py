@@ -84,7 +84,7 @@ def isolated_auth_services() -> Generator[tuple[Engine, int], None, None]:
                 "accounts", "members", "staff_profiles", "operation_logs", "employee_qr_tokens",
                 "customer_assignments", "customer_status", "points_accounts",
                 "followup_tasks", "followup_records", "products", "exchange_orders", "points_records",
-                "consumption_points_events", "points_request_idempotencies",
+                "consumption_points_events", "points_request_idempotencies", "product_stock_records",
             )
             Base.metadata.create_all(engine, tables=[Base.metadata.tables[name] for name in tables])
             yield engine, redis_port

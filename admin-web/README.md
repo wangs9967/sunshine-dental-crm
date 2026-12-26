@@ -1,4 +1,4 @@
-管理后台使用 React、TypeScript、Vite 和 Ant Design 5。默认使用账号密码登录，已接入会员与员工管理、客户归属、跟进和人工回访。积分管理、商品、库存、兑换订单和核销管理仍为占位入口。安装、构建、类型检查和测试命令见[本地开发与验证](../docs/local-development.md#react-管理后台)。
+管理后台使用 React、TypeScript、Vite 和 Ant Design 5。默认使用账号密码登录，已接入会员与员工管理、客户归属、跟进和人工回访，以及积分、商品和库存管理。兑换订单和核销管理仍为占位入口。安装、构建、类型检查和测试命令见[本地开发与验证](../docs/local-development.md#react-管理后台)。
 
 ## 演示后台
 

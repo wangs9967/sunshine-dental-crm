@@ -127,16 +127,39 @@ export class AdminSession {
   async adjustPoints({ member_id, delta_points, reason }: {
     member_id: string; delta_points: string; reason: string;
   }): Promise<void> {
-    const body = JSON.stringify({ member_id, delta_points, reason });
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body));
+    await this.writeIdempotent('/admin/points/adjustments', 'points-adjust',
+      JSON.stringify({ member_id, delta_points, reason }));
+  }
+
+  async saveProduct<T>(id: string | undefined, data: object): Promise<T> {
+    return this.request<T>('/admin/products' + (id ? '/' + encodeURIComponent(id) : ''),
+      { method: id ? 'PATCH' : 'POST', body: JSON.stringify(data) });
+  }
+
+  async uploadProductImage(file: File): Promise<{ object_key: string; url: string }> {
+    const ticket = await this.request<{ upload_url: string; upload_token: string }>('/admin/product-images/upload-tickets', {
+      method: 'POST', body: JSON.stringify({ content_type: file.type, size: file.size }),
+    });
+    return this.request(ticket.upload_url.slice('/api/v1'.length), {
+      method: 'PUT', body: file, headers: { 'Content-Type': file.type, 'X-Upload-Token': ticket.upload_token },
+    });
+  }
+
+  async adjustStock(id: string, quantity_delta: number, reason: string): Promise<void> {
+    await this.writeIdempotent('/admin/products/' + encodeURIComponent(id) + '/stock-adjustments', 'stock-adjust',
+      JSON.stringify({ product_id: id, quantity_delta, reason }), JSON.stringify({ quantity_delta, reason }));
+  }
+
+  private async writeIdempotent(path: string, operation: string, fingerprintContent: string,
+                                body = fingerprintContent): Promise<void> {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(fingerprintContent));
     const fingerprint = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
     const storage = window.sessionStorage;
-    const pending = `sunshine-points-adjust:${this.#session.account_id}:${fingerprint}`;
+    const pending = `sunshine-${operation}:${this.#session.account_id}:${fingerprint}`;
     const stored = storage.getItem(pending);
     const key = stored ?? crypto.randomUUID();
     if (!stored) storage.setItem(pending, key);
-
-    await this.request('/admin/points/adjustments', { method: 'POST', body }, key);
+    await this.request(path, { method: 'POST', body }, key);
     if (storage.getItem(pending) === key) storage.removeItem(pending);
   }
 
@@ -162,7 +185,8 @@ export class AdminSession {
     });
   }
 
-  private async request<T>(path: string, init: RequestInit, idempotencyKey?: string): Promise<T> {
+  private async request<T>(path: string, init: RequestInit & { headers?: Record<string, string> },
+                           idempotencyKey?: string): Promise<T> {
     const send = (token: string) => fetch('/api/v1' + path, {
       cache: 'no-store', credentials: 'omit', redirect: 'error',
       ...init,
@@ -170,6 +194,7 @@ export class AdminSession {
         Authorization: `Bearer ${token}`,
         ...(init.body ? { 'Content-Type': 'application/json' } : {}),
         ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+        ...init.headers,
       },
     });
     const firstToken = this.#session.access_token;

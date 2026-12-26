@@ -640,7 +640,7 @@ def test_mixed_points_operations_reconcile_account_ledger_events_and_audit(auth:
             ("mixed-final", events[-1].id), ("mixed-final-alias", events[-1].id),
         }
         audits = db.scalars(select(OperationLog).where(
-            OperationLog.target_id.in_([row.id for row in [*events, *records]]),
+            OperationLog.target_id.in_([event.id for event in events] + [record.id for record in records]),
             OperationLog.module == "points",
         )).all()
         by_request = {audit.request_id: audit for audit in audits}

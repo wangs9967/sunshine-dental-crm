@@ -219,8 +219,8 @@ def test_member_order_lookup_never_uses_supplied_member_id(auth: AuthFixture, ph
 @pytest.mark.parametrize(("permission", "role", "code"), [
     ("R10", "employee", "FEATURE_NOT_AVAILABLE"),
     ("R13", "manager", "FEATURE_NOT_AVAILABLE"),
-    ("R15", "manager", "FEATURE_NOT_AVAILABLE"),
-    ("R16", "manager", "FEATURE_NOT_AVAILABLE"),
+    ("R15", "manager", "FORBIDDEN"),
+    ("R16", "manager", "FORBIDDEN"),
     ("R17_WRITE", "admin", "FEATURE_NOT_AVAILABLE"),
     ("R18_WRITE", "admin", "FORBIDDEN"),
 ])

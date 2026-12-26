@@ -1,1 +1,26 @@
-<workspace-shell />
+<view class="catalog-page detail-page">
+  <view class="detail-header"><button class="detail-back" aria-label="返回" bindtap="back">‹</button><text>商品详情</text></view>
+  <view wx:if="{{!permitted}}" class="catalog-state">请先登录查看商品<button class="catalog-retry" bindtap="login">返回登录</button></view>
+  <view wx:elif="{{loading}}" class="catalog-state">正在加载商品…</view>
+  <view wx:elif="{{unavailable}}" class="catalog-state">商品已下架或不存在</view>
+  <view wx:elif="{{error}}" class="catalog-state">{{error}}<button class="catalog-retry" bindtap="load">重试</button></view>
+  <block wx:elif="{{item}}">
+    <swiper wx:if="{{images.length}}" class="detail-media" indicator-dots="{{images.length > 1}}">
+      <swiper-item wx:for="{{images}}" wx:key="*this"><image class="detail-image" src="{{item}}" mode="aspectFill" /></swiper-item>
+    </swiper>
+    <view wx:else class="detail-media detail-placeholder">{{item.name}}</view>
+    <view class="detail-content">
+      <view class="catalog-title">{{item.name}}</view>
+      <view wx:if="{{item.category}}" class="catalog-caption">{{item.category}}</view>
+      <view class="detail-meta">
+        <text class="detail-price">{{item.points_price}} 积分</text>
+        <text class="detail-availability {{!item.in_stock ? 'sold-out' : ''}}">{{item.in_stock ? '有库存' : '已兑完'}}</text>
+      </view>
+      <view class="catalog-caption">{{item.per_user_monthly_limit === null ? '每月不限量' : '每月限兑 ' + item.per_user_monthly_limit + ' 份'}}</view>
+      <block wx:if="{{item.description}}">
+        <view class="detail-label">商品说明</view>
+        <view class="detail-description">{{item.description}}</view>
+      </block>
+    </view>
+  </block>
+</view>

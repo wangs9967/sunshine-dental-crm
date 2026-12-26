@@ -81,7 +81,8 @@ def install_http_handlers(app: FastAPI) -> None:
         if request.url.path.startswith(
             ("/api/v1/auth/", "/api/v1/members/", "/api/v1/customers/", "/api/v1/exchange-orders/",
              "/api/v1/admin/members", "/api/v1/admin/staff", "/api/v1/staff/me", "/api/v1/admin/assignments",
-             "/api/v1/admin/followups", "/api/v1/followup-tasks", "/api/v1/admin/points/"),
+             "/api/v1/admin/followups", "/api/v1/followup-tasks", "/api/v1/admin/points/",
+             "/api/v1/admin/products", "/api/v1/admin/product-images", "/api/v1/products"),
         ):
             response.headers["Cache-Control"] = "no-store"
         return response

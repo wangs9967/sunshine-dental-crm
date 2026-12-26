@@ -1,1 +1,36 @@
-<workspace-shell />
+<view class="catalog-page">
+  <view class="catalog-title">积分商城</view>
+  <view wx:if="{{balance !== ''}}" class="catalog-caption">当前积分 {{balance}}</view>
+  <block wx:if="{{permitted}}">
+    <view class="catalog-search">
+      <text aria-hidden="true">⌕</text>
+      <input placeholder="搜索积分商品" value="{{search}}" maxlength="80" confirm-type="search"
+             bindinput="searchInput" bindconfirm="submitSearch" />
+    </view>
+    <view class="catalog-filters">
+      <button wx:for="{{categories}}" wx:key="value" class="catalog-filter {{item.value === category ? 'selected' : ''}}"
+              data-category="{{item.value}}" bindtap="filter">{{item.label}}</button>
+    </view>
+    <view class="catalog-grid">
+      <navigator wx:for="{{items}}" wx:key="id" class="catalog-card" url="/pages/mall/detail?id={{item.id}}">
+        <image wx:if="{{item.cover_url}}" class="catalog-cover" src="{{item.cover_url}}" mode="aspectFill" />
+        <view wx:else class="catalog-cover placeholder {{index % 2 ? 'alternate' : ''}}" />
+        <view class="catalog-name">{{item.name}}</view>
+        <view class="catalog-card-meta">
+          <text class="catalog-price">{{item.points_price}} 积分</text>
+          <text class="catalog-availability">{{item.in_stock ? '有库存' : '已兑完'}}</text>
+        </view>
+      </navigator>
+    </view>
+    <view wx:if="{{loading}}" class="catalog-state">正在加载商品…</view>
+    <view wx:elif="{{error}}" class="catalog-state">{{error}}<button class="catalog-retry" bindtap="retry">重试</button></view>
+    <view wx:elif="{{!items.length}}" class="catalog-state">暂无商品</view>
+  </block>
+  <view wx:else class="catalog-state">请先登录查看商城<button class="catalog-retry" bindtap="login">返回登录</button></view>
+  <view wx:if="{{permitted}}" class="catalog-tabs" aria-label="会员导航">
+    <navigator url="/pages/member/home" open-type="reLaunch"><text class="catalog-icon">⌂</text>首页</navigator>
+    <view class="catalog-active" aria-label="商城，当前页面"><text class="catalog-icon">◇</text>商城</view>
+    <navigator url="/pages/points/index" open-type="reLaunch"><text class="catalog-icon">▤</text>记录</navigator>
+    <navigator url="/pages/member/profile" open-type="reLaunch"><text class="catalog-icon">○</text>我的</navigator>
+  </view>
+</view>

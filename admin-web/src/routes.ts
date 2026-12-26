@@ -43,12 +43,6 @@ export function resolveRoute(path: string): { entry: MenuEntry; title: string } 
 export const relatedRoutes: Readonly<Record<string, readonly { path: string; title: string }[]>> = {
   '/followups': [{ path: '/tasks', title: '回访提醒' }],
   '/points/accounts': [{ path: '/points/records', title: '积分流水' }],
-  '/mall/products': [
-    { path: '/mall/products/new', title: '新增商品' },
-    { path: '/mall/products/demo-product', title: '商品详情示例' },
-    { path: '/mall/products/demo-product/edit', title: '编辑商品示例' },
-    { path: '/mall/products/demo-product/stock', title: '库存调整示例' },
-  ],
   '/mall/orders': [{ path: '/mall/orders/demo-order', title: '订单详情示例' }],
   '/mall/verifications': [{ path: '/mall/verify', title: '凭证核销' }],
 };
