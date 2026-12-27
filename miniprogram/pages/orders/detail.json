@@ -1,3 +1,4 @@
 {
+  "usingComponents": { "t-qrcode": "tdesign-miniprogram/qrcode/qrcode" },
   "navigationBarTitleText": "订单详情"
 }

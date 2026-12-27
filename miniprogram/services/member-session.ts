@@ -194,6 +194,11 @@ function displayOrder(row: OrderRow): Order {
     created: time(row.created_at), verified: row.verified_at ? time(row.verified_at) : '' };
 }
 
+export function issueCredential(id: string) {
+  return authorized<{ token: string; issued_at: string; expires_at: string }>(
+    '/exchange-orders/' + encodeURIComponent(id) + '/credentials', 'POST');
+}
+
 export async function loadOrder(id: string) {
   return displayOrder(await authorized<OrderRow>('/exchange-orders/' + encodeURIComponent(id), 'GET'));
 }

@@ -175,6 +175,13 @@ export class AdminSession {
     return this.request<T>('/admin/staff' + path, { method, body: body && JSON.stringify(body) });
   }
 
+  verifyOrder(token: string, orderId?: string) {
+    const suffix = orderId ? '/' + encodeURIComponent(orderId) : '';
+    return this.request<{ verified: boolean; verified_at: string }>('/exchange-orders' + suffix + '/verify', {
+      method: 'POST', body: JSON.stringify({ token }),
+    });
+  }
+
   async transferCustomer(memberId: string, data: {
     to_staff_id: string;
     expected_assignment_id: string | null;

@@ -1,0 +1,13 @@
+<view class="order-page">
+  <view class="order-card order-center">
+    <view class="order-name">到店扫码核销</view>
+    <block wx:if="{{allowed}}">
+      <view>请核对会员订单和领取商品，扫码后将直接核销。</view>
+      <view wx:if="{{success}}" class="order-check">✓</view>
+      <view class="order-center">{{message}}</view>
+      <button class="order-primary" bindtap="scan" loading="{{busy}}" disabled="{{busy}}">{{message ? '再次扫码' : '扫码核销'}}</button>
+    </block>
+    <navigator wx:else open-type="reLaunch" url="/pages/auth/index">请使用在职员工身份登录</navigator>
+  </view>
+  <navigator class="order-link" open-type="reLaunch" url="/pages/staff/dashboard">返回工作台</navigator>
+</view>

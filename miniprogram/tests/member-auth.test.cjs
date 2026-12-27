@@ -19,6 +19,7 @@ function harness(responses, storage = new Map(), scanResult = '') {
   const cache = new Map();
   let definition;
   const context = vm.createContext({
+    setInterval, clearInterval,
     wx: {
       getAccountInfoSync: () => ({ miniProgram: { envVersion: 'develop' } }),
       login: (options) => options.success({ code: 'fixture-code' }),
@@ -523,4 +524,56 @@ test('orders use member APIs for pagination, status filters and inaccessible det
   await detail.onShow();
   assert.equal(detail.data.item, null);
   assert.equal(detail.data.error, '订单不存在');
+});
+
+test('a late credential response cannot restore a hidden order or restart its timer', async () => {
+  let pending;
+  const env = harness([{ data: realSession }, { data: exchangeOrder }, request => { pending = request; }]);
+  await env.session.loginWithWechat();
+  const detail = env.page('pages/orders/detail.ts');
+  detail.onLoad({ id: 'o' });
+  await detail.onShow();
+  const issuing = detail.issue();
+  assert.match(pending.url, /exchange-orders\/o\/credentials$/);
+  detail.onHide();
+  pending.success({ statusCode: 200, data: { success: true, data: {
+    token: 'fixture-only', issued_at: '2026-01-01T00:00:00Z', expires_at: '2026-01-01T00:05:00Z',
+  } } });
+  await issuing;
+  try {
+    assert.equal(detail.data.token, '');
+    assert.equal(detail.data.remaining, 0);
+    assert.equal(detail.data.issuing, false);
+    assert.equal(detail.timer, undefined);
+  } finally { detail.onUnload(); }
+});
+
+test('credential rotates in memory, clears on hide and scan posts only a token', async () => {
+  const code = { issued_at: '2026-01-01T00:00:00Z', expires_at: '2026-01-01T00:05:00Z' };
+  const token = 'b'.repeat(43);
+  const env = harness([{ data: realSession }, { data: exchangeOrder },
+    { data: { ...code, token: 'a'.repeat(43) } }, { data: exchangeOrder },
+    { data: { ...code, token } }, { data: exchangeOrder }]);
+  await env.session.loginWithWechat();
+  const detail = env.page('pages/orders/detail.ts');
+  detail.onLoad({ id: 'o' });
+  await detail.onShow();
+  try {
+    await detail.issue();
+    assert.equal(detail.data.token, 'a'.repeat(43));
+    await detail.issue();
+    assert.equal(detail.data.token, token);
+    assert.equal(env.requests.filter(r => r.url.endsWith('/o/credentials')).length, 2);
+    assert.ok(!JSON.stringify([...env.storage]).includes(token));
+  } finally { detail.onHide(); }
+  assert.equal(detail.data.token, '');
+  const staff = harness([{ data: employeeSession }, { data: { verified_at: code.issued_at } }], new Map(), token);
+  await staff.employee.loginEmployee();
+  const verify = staff.page('pages/staff/verify.ts');
+  verify.onShow();
+  await verify.scan();
+  assert.equal(verify.data.success, true);
+  assert.match(staff.requests.at(-1).url, /exchange-orders\/verify$/);
+  assert.deepEqual({ ...staff.requests.at(-1).data }, { token });
+  assert.ok(!JSON.stringify(verify.data).includes(token));
 });

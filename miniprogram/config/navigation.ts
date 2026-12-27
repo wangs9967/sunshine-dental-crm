@@ -101,8 +101,12 @@ export const routes: Readonly<Record<string, WorkspaceRoute>> = {
     links: [
       { path: '/pages/staff/customers', label: '客户列表' },
       { path: '/pages/staff/tasks', label: '回访任务' },
+      { path: '/pages/staff/verify', label: '扫码核销' },
       { path: '/pages/staff/profile', label: '员工资料' },
     ],
+  },
+  '/pages/staff/verify': {
+    role: 'employee', title: '扫码核销', back: '/pages/staff/dashboard', links: [],
   },
   '/pages/staff/customers': {
     role: 'employee', title: '客户列表',

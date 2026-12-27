@@ -18,7 +18,10 @@ class DirectoryAccessLogFilter(logging.Filter):
         args = record.args
         if isinstance(args, tuple) and len(args) == 5 and isinstance(args[2], str):
             path, _, _ = args[2].partition("?")
-            if path.rstrip("/") in ("/api/v1/admin/members", "/api/v1/staff/me/customers"):
+            if path.startswith("/api/v1/exchange-orders/") or path.rstrip("/") in (
+                "/api/v1/exchange-orders", "/api/v1/admin/verifications", "/api/v1/admin/members",
+                "/api/v1/staff/me/customers",
+            ):
                 record.args = (*args[:2], path, *args[3:])
         return True
 
@@ -80,7 +83,7 @@ def install_http_handlers(app: FastAPI) -> None:
         response.headers["X-Request-ID"] = request.state.request_id
         if request.url.path.startswith(
             ("/api/v1/auth/", "/api/v1/members/", "/api/v1/customers/", "/api/v1/exchange-orders/",
-             "/api/v1/admin/members", "/api/v1/admin/staff", "/api/v1/staff/me", "/api/v1/admin/assignments",
+             "/api/v1/admin/verifications", "/api/v1/admin/members", "/api/v1/admin/staff", "/api/v1/staff/me", "/api/v1/admin/assignments",
              "/api/v1/admin/followups", "/api/v1/followup-tasks", "/api/v1/admin/points/",
              "/api/v1/admin/products", "/api/v1/admin/product-images", "/api/v1/products"),
         ):

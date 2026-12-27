@@ -18,6 +18,16 @@
       <view class="order-line">下单时间<text>{{item.created}}</text></view>
       <view wx:if="{{item.verified}}" class="order-line">核销时间<text>{{item.verified}}</text></view>
     </view>
+    <view class="order-card order-center" wx:if="{{item.status === 'pending'}}">
+      <view class="order-name">到店核销凭证</view>
+      <view wx:if="{{token}}">
+        <view style="display:flex;justify-content:center"><t-qrcode value="{{token}}" size="{{200}}" /></view>
+        <view>请向店员出示，{{remaining}} 秒后失效</view>
+        <view>刷新后原凭证立即失效</view>
+      </view>
+      <view wx:if="{{notice}}">{{notice}}</view>
+      <button class="order-primary" loading="{{issuing}}" disabled="{{issuing}}" bindtap="issue">{{token ? '刷新凭证' : '获取凭证'}}</button>
+    </view>
   </block>
   <navigator class="order-link" open-type="reLaunch" url="/pages/orders/index">我的兑换</navigator>
 </view>

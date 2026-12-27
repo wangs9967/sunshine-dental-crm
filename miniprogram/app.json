@@ -13,6 +13,7 @@
     "pages/member/profile",
     "pages/member/profile-details",
     "pages/staff/dashboard",
+    "pages/staff/verify",
     "pages/staff/customers",
     "pages/staff/customer-detail",
     "pages/staff/followup-create",

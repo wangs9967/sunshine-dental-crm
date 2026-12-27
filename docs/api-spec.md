@@ -81,7 +81,7 @@ V1.0 目标契约。所有路径以 `/api/v1` 开头，当前已注册接口以�
 | GET /products、GET /products/{id} | R2 | 已上架商品列表或详情，零库存返回 `in_stock=false`，列表筛选 category、q。未上架商品详情返回 404。列表按 sort_order 升序排列，以 id 打破并列。 |
 | POST /exchange-orders | R4 | product_id、quantity 和幂等键；返回本人 Order。成本、库存、额度由服务端计算。 |
 | GET /exchange-orders/{id} | R2 | 本人 Order；状态为 pending 时可请求动态凭证。 |
-| POST /exchange-orders/{id}/credentials | R4 | 本人待核销订单，空请求体。返回本次 token、order_id、issued_at、expires_at，有效期见[业务规则](business-rules.md#商品与兑换履约)。响应不缓存。 |
+| POST /exchange-orders/{id}/credentials | R4 | 本人待核销订单，空请求体。返回本次 token（二维码仅编码该原值）、order_id、issued_at、expires_at，有效期见[业务规则](business-rules.md#商品与兑换履约)。响应不缓存。 |
 
 ## 员工与客户运营
 
@@ -131,7 +131,7 @@ V1.0 目标契约。所有路径以 `/api/v1` 开头，当前已注册接口以�
 | GET /admin/products/{id}/stock-records | R11 | StockRecord 列表，筛选 change_type、from、to，时间采用左闭右开区间。 |
 | POST /admin/products/{id}/stock-adjustments | R16 | quantity_delta、reason、幂等键，返回 StockRecord；库存不可为负。 |
 | GET /admin/exchange-orders、GET /admin/exchange-orders/{id} | R11 | Order 列表或详情，筛选 order_no、member_id、product_id、status、from、to。 |
-| GET /admin/verifications | R11 | 已核销 Order 列表，筛选 verified_by_account_id、from、to（核销时间）。 |
+| GET /admin/verifications | R11 | 已核销 Order 列表，按 verified_at、id 倒序分页，筛选 verified_by_account_id、from、to（核销时间）。 |
 | GET /admin/settings、PATCH /admin/settings/{key} | R17 | 读写经批准的配置项，更新传 value，返回 key、value、updated_at。BUSINESS_TIMEZONE 只读展示。 |
 | GET /admin/roles | R18 | 四角色固定权限说明。目录只读，角色分配受员工管理权限约束。 |
 | GET /admin/audit-logs | R18 | 脱敏日志列表，筛选 module、action、actor_account_id、from、to。 |

@@ -1,4 +1,6 @@
-from datetime import UTC, datetime
+import secrets
+from datetime import UTC, datetime, timedelta
+from hashlib import sha256
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
@@ -13,6 +15,7 @@ from starlette.responses import JSONResponse
 from app.access_routes import AdminMemberSession, OrderView, PageNumber, PageSize, SearchText
 from app.auth.routes import Authenticated, Database, MemberSession, Settings, require_permission
 from app.db.models import ExchangeOrder, Member, OperationLog, PointsRecord, ProductStockRecord
+from app.db.models import RedemptionCredential
 from app.directory import Page, count_rows
 from app.http import APIError, SuccessEnvelope, success
 from app.points import BIGINT_MAX, POINTS_WRITE_OPENAPI, From, _digest, _lock_account, _request_key
@@ -145,7 +148,8 @@ def create_order(request: Request, body: OrderInput, db: Database, session: Exch
 
 def order_page[T: OrderView](request: Request, db: Session, view: type[T], page: int, page_size: int,
                              status: Status | None, member: UUID | None, product: UUID | None = None,
-                             number: str = "", start: datetime | None = None, to: datetime | None = None) -> JSONResponse:
+                             number: str = "", start: datetime | None = None, to: datetime | None = None,
+                             *, verified: bool = False, operator: UUID | None = None) -> JSONResponse:
     if start and to and start >= to:
         raise APIError(422, "INVALID_TIME_RANGE", "开始时间必须早于结束时间")
     query = select(ExchangeOrder)
@@ -157,12 +161,15 @@ def order_page[T: OrderView](request: Request, db: Session, view: type[T], page:
         query = query.where(ExchangeOrder.product_id == product)
     if number:
         query = query.where(ExchangeOrder.order_no == number)
+    timestamp = ExchangeOrder.verified_at if verified else ExchangeOrder.created_at
+    if operator:
+        query = query.where(ExchangeOrder.verified_by_account_id == operator)
     if start:
-        query = query.where(ExchangeOrder.created_at >= start)
+        query = query.where(timestamp >= start)
     if to:
-        query = query.where(ExchangeOrder.created_at < to)
+        query = query.where(timestamp < to)
     total = count_rows(db, query)
-    rows = db.scalars(query.order_by(ExchangeOrder.created_at.desc(), ExchangeOrder.id.desc())
+    rows = db.scalars(query.order_by(timestamp.desc(), ExchangeOrder.id.desc())
                       .offset((page - 1) * page_size).limit(page_size))
     return success(request, Page(items=[view.model_validate(row) for row in rows],
                                  total=total, page=page, page_size=page_size))
@@ -188,3 +195,96 @@ def admin_detail(request: Request, id: UUID, db: Database, session: AdminMemberS
     if row is None:
         raise APIError(404, "NOT_FOUND", "订单不存在")
     return success(request, AdminOrderView.model_validate(row))
+
+
+@router.get("/admin/verifications", response_model=SuccessEnvelope[Page[AdminOrderView]])
+def verifications(request: Request, db: Database, session: AdminMemberSession,
+                  page: PageNumber = 1, page_size: PageSize = 20, verified_by_account_id: UUID | None = None,
+                  start: From = None, to: AwareDatetime | None = None) -> JSONResponse:
+    return order_page(request, db, AdminOrderView, page, page_size, "verified", None,
+                      start=start, to=to, verified=True, operator=verified_by_account_id)
+
+
+class CredentialView(BaseModel):
+    order_id: UUID
+    token: str
+    issued_at: datetime
+    expires_at: datetime
+
+
+class Scan(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    token: str = Field(min_length=1, max_length=128, repr=False)
+
+
+class Verification(BaseModel):
+    verified: bool
+    verified_at: datetime
+
+
+VerifySession = Annotated[Authenticated, Depends(require_permission("R10"))]
+
+
+def lock_pending(db: Session, oid: UUID, member: UUID | None = None) -> ExchangeOrder:
+    query = select(ExchangeOrder).where(ExchangeOrder.id == oid)
+    if member is not None:
+        query = query.where(ExchangeOrder.member_id == member)
+    order = db.scalar(query.with_for_update())
+    if order is None:
+        raise APIError(404, "NOT_FOUND", "订单不存在")
+    if order.status == "verified":
+        raise APIError(409, "ORDER_ALREADY_VERIFIED", "订单已核销，请勿重复领取")
+    return order
+
+
+@router.post("/exchange-orders/{id}/credentials", response_model=SuccessEnvelope[CredentialView])
+def issue(request: Request, id: UUID, db: Database, session: ExchangeSession) -> JSONResponse:
+    order = lock_pending(db, id, member_for(db, session.identity.account_id))
+    old = db.scalar(select(RedemptionCredential).filter_by(
+        exchange_order_id=order.id, revoked_at=None, consumed_at=None).with_for_update())
+    now = order_time()
+    if old:
+        old.revoked_at = max(now, old.issued_at)
+        db.flush()
+    token = secrets.token_urlsafe(32)
+    expires = now + timedelta(seconds=300)
+    db.add(RedemptionCredential(exchange_order_id=id, token_hash=sha256(token.encode()).digest(),
+                                issued_at=now, expires_at=expires))
+    db.commit()
+    return success(request, CredentialView(order_id=id, token=token, issued_at=now, expires_at=expires))
+
+
+def redeem(request: Request, db: Session, session: Authenticated, body: Scan, expected: UUID | None) -> JSONResponse:
+    digest = sha256(body.token.encode()).digest()
+    invalid = APIError(409, "CREDENTIAL_INVALID", "凭证无效，请重新扫码")
+    oid = db.scalar(select(RedemptionCredential.exchange_order_id).filter_by(token_hash=digest))
+    if oid is None or (expected is not None and expected != oid):
+        raise invalid
+    order = lock_pending(db, oid)
+    credential = db.scalar(select(RedemptionCredential).filter_by(
+        exchange_order_id=oid, token_hash=digest, revoked_at=None, consumed_at=None).with_for_update())
+    now = order_time()
+    if credential is None or now < credential.issued_at:
+        raise invalid
+    if now >= credential.expires_at:
+        raise APIError(409, "CREDENTIAL_EXPIRED", "凭证已过期，请会员刷新后重新扫码")
+    actor = session.identity.account_id
+    credential.consumed_at = order.verified_at = order.updated_at = now
+    credential.consumed_by_account_id = order.verified_by_account_id = actor
+    order.status = "verified"
+    db.add(OperationLog(actor_account_id=actor, actor_role=session.identity.selected_role,
+                        module="exchange_orders", action="verify", target_type="exchange_order",
+                        target_id=oid, summary="success", created_at=now, request_id=request.state.request_id,
+                        before_data={"status": "pending"}, after_data={"status": "verified"}))
+    db.commit()
+    return success(request, Verification(verified=True, verified_at=now))
+
+
+@router.post("/exchange-orders/verify", response_model=SuccessEnvelope[Verification])
+def scan(request: Request, body: Scan, db: Database, session: VerifySession) -> JSONResponse:
+    return redeem(request, db, session, body, None)
+
+
+@router.post("/exchange-orders/{id}/verify", response_model=SuccessEnvelope[Verification])
+def verify(request: Request, id: UUID, body: Scan, db: Database, session: VerifySession) -> JSONResponse:
+    return redeem(request, db, session, body, id)

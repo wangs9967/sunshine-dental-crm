@@ -103,7 +103,7 @@ function AdminLayout({ role, path, navigate, onLogout, session, onExpired }: {
                       records={routePath(path) === '/points/records'} session={session} onExpired={onExpired} />
                   : route.entry.path === '/mall/products' && session ? <ProductsPage key={routePath(path)}
                       path={routePath(path)} session={session} navigate={navigate} onExpired={onExpired} />
-                  : route.entry.path === '/mall/orders' && session ? <OrdersPage key={routePath(path)}
+                  : ['/mall/orders', '/mall/verifications'].includes(route.entry.path) && session ? <OrdersPage key={routePath(path)}
                       path={routePath(path)} session={session} navigate={navigate} onExpired={onExpired} />
                   : <WorkspacePage key={path} title={title} dashboard={route.entry.path === '/dashboard'}
                       searchable={route.title === route.entry.title && route.entry.path !== '/settings'} navigate={navigate} />}

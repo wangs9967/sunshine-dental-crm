@@ -1,3 +1,4 @@
+import logging
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from threading import Barrier, Event
@@ -8,7 +9,9 @@ from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
 from app import orders
-from app.db.models import ExchangeOrder, Member, OperationLog, PointsAccount, PointsRecord, Product, ProductStockRecord
+from app.http import DirectoryAccessLogFilter
+from app.db.models import RedemptionCredential
+from app.db.models import ExchangeOrder, Member, OperationLog, PointsAccount, PointsRecord, Product, ProductStockRecord, StaffProfile
 from test_auth import AuthFixture, add_login_account, assert_error, auth, auth_infrastructure, bearer
 from test_permissions import add_employee, add_member, phones
 from test_products import create, stock
@@ -269,3 +272,136 @@ def test_inconsistent_account_blocks_new_exchange_but_allows_replay(auth, sale, 
             product_id=UUID(pid), change_type="exchange")).one() == oid
         actor = db.get_one(Member, mid).account_id
         assert db.scalars(select(OperationLog.target_id).filter_by(actor_account_id=actor)).one() == oid
+
+
+RECORDS = "/api/v1/admin/verifications"
+
+
+@pytest.mark.parametrize("suffix", ["", "/verify", "/example/verify", "/example/credentials", "/example/verify/"])
+def test_exchange_access_log_redacts_query(suffix: str) -> None:
+    path = POST + suffix
+    record = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %s', (
+        "127.0.0.1", "POST", f"{path}?token=fixture-only&source=scan", "1.1", 422,
+    ), None)
+    assert DirectoryAccessLogFilter().filter(record)
+    assert record.getMessage() == f'127.0.0.1 - "POST {path} HTTP/1.1" 422'
+
+
+def test_credentials(auth, sale, monkeypatch):
+    pid, mid, member = sale
+    order = post(auth, pid, member).json()["data"]
+    oid = order["id"]
+    path = f"{POST}/{oid}"
+    admin = bearer(auth.tokens.access_token)
+    with Session(auth.engine) as db:
+        actor, _ = add_employee(db)
+        db.commit()
+    employee = bearer(auth.service.issue(actor, "employee", "miniprogram").access_token)
+    assert auth.client.post(path + "/credentials", headers=buyer(auth)[1]).status_code == 404
+    assert auth.client.post(path + "/credentials", headers=employee).status_code == 403
+    for denied in (employee, member):
+        assert auth.client.get(RECORDS, headers=denied).status_code == 403
+
+    def issue():
+        response = auth.client.post(path + "/credentials", headers=member)
+        assert response.headers["cache-control"] == "no-store"
+        return response.json()["data"]["token"]
+
+    def scan(token, headers=employee, route=POST):
+        return auth.client.post(route + "/verify", headers=headers, json={"token": token})
+
+    now = datetime.now(UTC)
+    monkeypatch.setattr(orders, "order_time", lambda: now)
+    old, token = issue(), issue()
+    assert old != token
+    assert scan(token, member).status_code == 403
+    with Session(auth.engine) as db:
+        inactive, profile = add_employee(db)
+        db.flush()
+        db.get_one(StaffProfile, profile).disabled_at = now
+        db.commit()
+    denied = bearer(auth.service.issue(inactive, "employee", "miniprogram").access_token)
+    assert scan(token, denied).status_code == 401
+    assert_error(scan(token, admin, POST + "/" + str(mid)), 409, "CREDENTIAL_INVALID")
+    for invalid in ("unknown", old):
+        response = scan(invalid)
+        assert_error(response, 409, "CREDENTIAL_INVALID")
+        assert invalid not in response.text
+    malformed = "fixture-only" * 12
+    response = scan(malformed, employee, path)
+    assert_error(response, 422, "VALIDATION_ERROR")
+    assert malformed not in response.text
+    now += timedelta(seconds=300)
+    assert_error(scan(token), 409, "CREDENTIAL_EXPIRED")
+    token = issue()
+    now += timedelta(seconds=300, microseconds=-1)
+    assert scan(token, employee, path).json()["data"]["verified"]
+    assert_error(scan(token, admin), 409, "ORDER_ALREADY_VERIFIED")
+    assert_error(auth.client.post(path + "/credentials", headers=member), 409, "ORDER_ALREADY_VERIFIED")
+    manager = add_login_account(auth.engine, role="manager")[0]
+    reader = bearer(auth.service.issue(manager, "manager", "admin_web").access_token)
+    for key, count in (("from", 1), ("to", 0)):
+        response = auth.client.get(RECORDS, headers=reader, params={key: now.isoformat(), "verified_by_account_id": actor})
+        assert response.json()["data"]["total"] == count
+        assert token not in response.text
+    with Session(auth.engine) as db:
+        row = db.get_one(ExchangeOrder, UUID(oid))
+        log = db.scalars(select(OperationLog).filter_by(target_id=row.id, action="verify")).one()
+        cred = db.scalars(select(RedemptionCredential).filter_by(consumed_by_account_id=actor)).one()
+        assert token not in str(vars(log)) and len(cred.token_hash) == 32
+        assert row.verified_at == cred.consumed_at == log.created_at == now
+        assert row.verified_by_account_id == log.actor_account_id == actor
+        assert row.created_at == datetime.fromisoformat(order["created_at"])
+        assert db.get_one(Product, UUID(pid)).stock == 9
+        assert db.scalar(select(PointsAccount.balance).filter_by(member_id=mid)) == 90
+
+
+def test_verification_races_and_rollback(auth, sale):
+    pid, _, member = sale
+    oid = post(auth, pid, member).json()["data"]["id"]
+    path = f"{POST}/{oid}/credentials"
+
+    def issue():
+        return auth.client.post(path, headers=member)
+
+    def verify():
+        return auth.client.post(POST + "/verify", headers=bearer(auth.tokens.access_token), json={"token": token})
+
+    def race(left, right):
+        barrier = Barrier(2)
+
+        def run(fn):
+            barrier.wait(timeout=10)
+            return fn()
+
+        with ThreadPoolExecutor(2) as pool:
+            return list(pool.map(run, (left, right)))
+
+    tokens = [result.json()["data"]["token"] for result in race(issue, issue)]
+    with Session(auth.engine) as db:
+        digest = db.scalars(select(RedemptionCredential.token_hash).filter_by(
+            exchange_order_id=UUID(oid), revoked_at=None)).one()
+    token = next(t for t in tokens if orders.sha256(t.encode()).digest() == digest)
+
+    def fail_commit(session):
+        session.flush()
+        raise RuntimeError("rollback")
+
+    event.listen(Session, "before_commit", fail_commit)
+    try:
+        assert issue().status_code == verify().status_code == 500
+    finally:
+        event.remove(Session, "before_commit", fail_commit)
+    refresh, scan = race(issue, verify)
+    if refresh.status_code == 200:
+        assert_error(scan, 409, "CREDENTIAL_INVALID")
+        token = refresh.json()["data"]["token"]
+    else:
+        assert_error(refresh, 409, "ORDER_ALREADY_VERIFIED")
+        assert scan.status_code == 200
+        oid = post(auth, pid, member, "second").json()["data"]["id"]
+        path = f"{POST}/{oid}/credentials"
+        token = issue().json()["data"]["token"]
+    assert sorted(r.status_code for r in race(verify, verify)) == [200, 409]
+    with Session(auth.engine) as db:
+        assert db.scalars(select(OperationLog).filter_by(target_id=UUID(oid), action="verify")).one()

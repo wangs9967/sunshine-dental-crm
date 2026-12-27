@@ -22,7 +22,7 @@ ALLOWED: dict[Permission, frozenset[Role | None]] = {
     "R7": MANAGEMENT,
     "R8": STAFF,
     "R9": MANAGEMENT,
-    "R10": MANAGEMENT,
+    "R10": STAFF,
     "R11": MANAGEMENT,
     "R12": MANAGEMENT,
     "R13": frozenset({"admin"}),
@@ -37,7 +37,6 @@ ALLOWED: dict[Permission, frozenset[Role | None]] = {
 
 PENDING: dict[Permission, frozenset[Role | None]] = {
     "R3": MEMBER,
-    "R10": frozenset({"employee"}),
     "R13": frozenset({"manager"}),
     "R17": frozenset({"manager"}),
     "R17_WRITE": MANAGEMENT,
