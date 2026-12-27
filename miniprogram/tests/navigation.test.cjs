@@ -31,10 +31,11 @@ test('every workspace page is registered, present and reachable from its own ent
 
 test('member exchange replaces confirmation and reopens orders without a product back stack', () => {
   const [detail] = workspaceLinks('/pages/mall/index');
-  assert.equal(detail.url, '/pages/mall/detail?id=demo-product');
+  assert.equal(detail.url, '/pages/mall/detail');
   assert.deepEqual(workspaceLinks('/pages/mall/detail', 'p_123')[0], {
     label: '查看兑换确认', url: '/pages/mall/confirm?id=p_123', mode: 'navigate',
   });
+  assert.equal(workspaceLinks('/pages/mall/confirm', 'p_123')[0].url, '/pages/mall/success');
   assert.equal(workspaceLinks('/pages/mall/confirm', 'p_123')[0].mode, 'redirect');
   assert.equal(workspaceLinks('/pages/mall/success', 'o_123')[0].url, '/pages/orders/detail?id=o_123');
   assert.equal(workspaceLinks('/pages/mall/success', 'o_123')[0].mode, 'reLaunch');

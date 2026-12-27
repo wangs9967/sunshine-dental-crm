@@ -113,3 +113,13 @@ button:focus-visible, a:focus-visible { outline: 2px solid #2878d8; outline-offs
 .product-summary { min-width: 160px; }
 .product-summary strong { display: block; color: #1b2d40; font-size: 20px; margin-top: 4px; }
 @media (max-width: 900px) { .product-list-row { display: flex; flex-wrap: wrap; } }
+
+.order-filters { gap: 12px 8px; }
+.order-filters .ant-form-item { margin-inline-end: 0; }
+.order-summary { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-width: 160px;
+  padding: 16px 20px; border-radius: 14px; border: 1px solid #e1eaf4; background: white; color: #65788c; cursor: pointer; }
+.order-summary strong { font-size: 23px; }
+.order-summary[aria-pressed=true] { border-color: #2674d0; color: #2674d0; background: #edf5ff; }
+.order-result { display: grid; grid-template-columns: 1.45fr 1.45fr 1fr .8fr auto auto; gap: 16px;
+  align-items: center; overflow-wrap: anywhere; }
+@media (max-width: 1050px) { .order-result { grid-template-columns: 1fr 1fr; } }

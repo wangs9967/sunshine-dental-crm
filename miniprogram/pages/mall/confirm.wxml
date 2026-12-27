@@ -1,1 +1,35 @@
-<workspace-shell />
+<view class="order-page">
+  <view wx:if="{{!permitted}}" class="catalog-state">请先登录<button bindtap="login">返回登录</button></view>
+  <view wx:elif="{{loading}}" class="catalog-state">正在加载…</view>
+  <view wx:elif="{{error && !item}}" class="catalog-state">{{error}}<button bindtap="load">重试</button></view>
+  <block wx:elif="{{item}}">
+    <view class="order-card order-row">
+      <image wx:if="{{cover}}" class="order-thumb" src="{{cover}}" mode="aspectFill" />
+      <view wx:else class="order-thumb"></view>
+      <view class="order-body">
+        <view class="order-name">{{item.name}}</view>
+        <view class="catalog-price">{{item.points_price}} 积分 / 件</view>
+        <view class="order-row">
+          <button class="step" disabled="{{busy || unknown || done || quantity === 1}}" data-step="-1" bindtap="change">−</button>
+          <text>{{quantity}}</text>
+          <button class="step" disabled="{{busy || unknown || done}}" data-step="1" bindtap="change">＋</button>
+        </view>
+      </view>
+    </view>
+    <view class="order-card">
+      <view class="order-name">积分结算</view>
+      <view class="order-line">当前积分<text>{{balance}}</text></view>
+      <view class="order-line">预计消耗<text class="catalog-price">{{cost}}</text></view>
+      <view class="order-line">预计余额<text>{{remaining}}</text></view>
+    </view>
+    <view class="order-card">
+      <view class="order-name">到店领取</view>
+      兑换成功后请到门店领取，订单长期有效，不支持取消或退回积分。积分和可兑数量以提交时的系统结算为准。
+    </view>
+    <view class="catalog-state">{{error || (!item.in_stock ? '已兑完' : insufficient ? '当前积分不足' : '')}}</view>
+    <navigator wx:if="{{unknown || done}}" url="/pages/orders/index" open-type="reLaunch" class="order-link">我的兑换</navigator>
+    <view class="order-footer">
+      <button class="order-primary" disabled="{{busy || done || insufficient || !item.in_stock}}" loading="{{busy}}" bindtap="submit">{{unknown ? '重试原兑换' : '确认兑换'}}</button>
+    </view>
+  </block>
+</view>

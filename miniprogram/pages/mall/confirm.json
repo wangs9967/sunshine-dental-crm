@@ -1,6 +1,3 @@
 {
-  "navigationBarTitleText": "兑换确认",
-  "usingComponents": {
-    "workspace-shell": "/components/workspace/workspace"
-  }
+  "navigationBarTitleText": "兑换确认"
 }

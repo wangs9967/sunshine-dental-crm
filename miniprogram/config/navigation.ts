@@ -54,7 +54,7 @@ export const routes: Readonly<Record<string, WorkspaceRoute>> = {
   '/pages/mall/index': {
     role: 'member', title: '积分商城',
     links: [
-      { path: '/pages/mall/detail', label: '查看演示商品', id: 'product' },
+      { path: '/pages/mall/detail', label: '商品详情', id: 'product' },
     ],
   },
   '/pages/mall/detail': {
@@ -66,20 +66,20 @@ export const routes: Readonly<Record<string, WorkspaceRoute>> = {
   '/pages/mall/confirm': {
     role: 'member', title: '兑换确认', back: '/pages/mall/detail', id: 'product',
     links: [
-      { path: '/pages/mall/success', label: '预览兑换成功页', id: 'order', mode: 'redirect' },
+      { path: '/pages/mall/success', label: '兑换结果', id: 'order', mode: 'redirect' },
     ],
   },
   '/pages/mall/success': {
-    role: 'member', title: '兑换成功', empty: '此页为流程演示，未生成实际订单', back: '/pages/mall/index', id: 'order',
+    role: 'member', title: '兑换成功', back: '/pages/mall/index', id: 'order',
     links: [
-      { path: '/pages/orders/detail', label: '查看演示订单', id: 'order', mode: 'reLaunch' },
+      { path: '/pages/orders/detail', label: '查看订单', id: 'order', mode: 'reLaunch' },
       { path: '/pages/orders/index', label: '返回我的订单', mode: 'reLaunch' },
     ],
   },
   '/pages/orders/index': {
-    role: 'member', title: '我的订单',
+    role: 'member', title: '我的兑换',
     links: [
-      { path: '/pages/orders/detail', label: '查看演示订单', id: 'order' },
+      { path: '/pages/orders/detail', label: '查看订单', id: 'order' },
     ],
   },
   '/pages/orders/detail': {
@@ -140,11 +140,6 @@ export const routes: Readonly<Record<string, WorkspaceRoute>> = {
   },
 };
 
-const demoIds: Partial<Record<Identifier, string>> = {
-  product: 'demo-product',
-  order: 'demo-order',
-};
-
 export function isDemoRole(value: unknown): value is DemoRole {
   return value === 'member' || value === 'employee';
 }
@@ -164,7 +159,7 @@ export function workspaceLinks(path: string, id?: unknown) {
   if (!route) return [];
   return route.links.map((link) => ({
     label: link.label,
-    url: routeUrl(link.path, link.id && (link.id === route.id && id ? id : demoIds[link.id])),
+    url: routeUrl(link.path, link.id && link.id === route.id ? id : undefined),
     mode: link.mode ?? (routes[link.path].back ? 'navigate' : 'reLaunch'),
   }));
 }

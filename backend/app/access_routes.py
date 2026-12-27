@@ -3,7 +3,7 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, field_validator
 from sqlalchemy import or_, select
 from starlette.responses import JSONResponse
 
@@ -35,6 +35,18 @@ ProfileStatus = Literal["active", "disabled"]
 
 
 class OrderView(BaseModel):
+    model_config = ConfigDict(from_attributes=True, coerce_numbers_to_str=True)
+
+    @field_validator("product_snapshot")
+    @classmethod
+    def public_snapshot(cls, value: dict[str, Any]) -> dict[str, Any]:
+        return {key: value[key] for key in ("name", "category", "cover_image_key", "points_price") if key in value}
+
+    @field_validator("created_at", "verified_at")
+    @classmethod
+    def utc(cls, value: datetime | None) -> datetime | None:
+        return value.astimezone(UTC) if value else None
+
     id: UUID
     order_no: str
     product_id: UUID
@@ -202,9 +214,4 @@ def transfer_customer(
 @router.get("/exchange-orders/{id}", tags=["exchange-orders"], response_model=SuccessEnvelope[OrderView])
 def order_detail(request: Request, id: UUID, db: Database, session: MemberSession) -> JSONResponse:
     order = owned_order(db, session.identity.account_id, id)
-    return success(request, OrderView(
-        id=order.id, order_no=order.order_no, product_id=order.product_id,
-        product_snapshot=order.product_snapshot, quantity=order.quantity,
-        points_cost_total=str(order.points_cost_total), status=order.status, created_at=order.created_at.astimezone(UTC),
-        verified_at=order.verified_at.astimezone(UTC) if order.verified_at else None,
-    ))
+    return success(request, OrderView.model_validate(order))

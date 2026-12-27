@@ -29,8 +29,9 @@
   <view wx:else class="catalog-state">请先登录查看商城<button class="catalog-retry" bindtap="login">返回登录</button></view>
   <view wx:if="{{permitted}}" class="catalog-tabs" aria-label="会员导航">
     <navigator url="/pages/member/home" open-type="reLaunch"><text class="catalog-icon">⌂</text>首页</navigator>
+    <navigator url="/pages/points/index" open-type="reLaunch"><text class="catalog-icon">▤</text>积分</navigator>
     <view class="catalog-active" aria-label="商城，当前页面"><text class="catalog-icon">◇</text>商城</view>
-    <navigator url="/pages/points/index" open-type="reLaunch"><text class="catalog-icon">▤</text>记录</navigator>
+    <navigator url="/pages/orders/index" open-type="reLaunch"><text class="catalog-icon">▧</text>订单</navigator>
     <navigator url="/pages/member/profile" open-type="reLaunch"><text class="catalog-icon">○</text>我的</navigator>
   </view>
 </view>

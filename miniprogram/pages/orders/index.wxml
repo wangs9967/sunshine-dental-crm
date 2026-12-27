@@ -1,1 +1,28 @@
-<workspace-shell />
+<view class="order-page">
+  <view class="catalog-filters">
+    <button wx:for="{{filters}}" wx:key="value" data-status="{{item.value}}" bindtap="filter" class="catalog-filter {{status === item.value ? 'selected' : ''}}">{{item.label}}</button>
+  </view>
+  <navigator wx:if="{{permitted}}" wx:for="{{items}}" wx:key="id" url="/pages/orders/detail?id={{item.id}}">
+    <view class="order-card order-row">
+      <image wx:if="{{item.cover}}" class="order-thumb" src="{{item.cover}}" mode="aspectFill" />
+      <view wx:else class="order-thumb"></view>
+      <view class="order-body">
+        <view class="order-name">{{item.product_snapshot.name}} × {{item.quantity}}</view>
+        <view class="catalog-price">{{item.points_cost_total}} 积分</view>
+        <view class="order-line"><view class="order-status {{item.status}}">{{item.status === 'verified' ? '已核销' : '待核销'}}</view>查看详情 ›</view>
+      </view>
+    </view>
+  </navigator>
+  <view wx:if="{{!permitted}}" class="catalog-state">请先登录<button bindtap="login">返回登录</button></view>
+  <view wx:elif="{{loading}}" class="catalog-state">正在加载…</view>
+  <view wx:elif="{{error}}" class="catalog-state">{{error}}<button bindtap="more">重试</button></view>
+  <view wx:elif="{{!items.length}}" class="catalog-state">暂无兑换订单</view>
+  <button wx:elif="{{items.length < total}}" bindtap="more">加载更多</button>
+  <view wx:if="{{permitted}}" class="catalog-tabs" aria-label="会员导航">
+    <navigator url="/pages/member/home" open-type="reLaunch"><text class="catalog-icon">⌂</text>首页</navigator>
+    <navigator url="/pages/points/index" open-type="reLaunch"><text class="catalog-icon">▤</text>积分</navigator>
+    <navigator url="/pages/mall/index" open-type="reLaunch"><text class="catalog-icon">◇</text>商城</navigator>
+    <view class="catalog-active" aria-label="订单，当前页面"><text class="catalog-icon">▧</text>订单</view>
+    <navigator url="/pages/member/profile" open-type="reLaunch"><text class="catalog-icon">○</text>我的</navigator>
+  </view>
+</view>

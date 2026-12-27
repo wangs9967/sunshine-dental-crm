@@ -1,0 +1,18 @@
+@import "../mall/catalog.wxss";
+.order-page { padding: 32rpx 35rpx calc(180rpx + env(safe-area-inset-bottom)); font-size: 26rpx; color: #65788c; line-height: 1.65; overflow-wrap: anywhere; }
+.order-card { background: #fff; padding: 30rpx; border: 1px solid #e1eaf4; border-radius: 30rpx; margin-bottom: 24rpx; }
+.order-row, .order-line { display: flex; align-items: center; gap: 22rpx; }
+.order-line { justify-content: space-between; margin-top: 18rpx; }
+.order-line text { text-align: right; max-width: 70%; color: #1b2d40; }
+.order-thumb { width: 166rpx; height: 174rpx; border-radius: 20rpx; background: #e8f1fd; flex: none; }
+.order-body { flex: 1; min-width: 0; }
+.order-name { font-size: 30rpx; color: #1b2d40; font-weight: 600; margin-bottom: 10rpx; }
+.step { margin: 12rpx 0 0; width: 58rpx; padding: 0; line-height: 56rpx; font-size: 28rpx; }
+.order-footer { position: fixed; bottom: 0; left: 0; right: 0; padding: 20rpx 35rpx calc(20rpx + env(safe-area-inset-bottom)); background: white; }
+.order-primary, .order-link { display: block; text-align: center; border-radius: 48rpx; line-height: 88rpx; color: #2674d0; font-size: 28rpx; }
+.order-primary { background: #2674d0; color: white; }
+.order-primary[disabled] { background: #e8eff6; color: #65788c; }
+.order-check { background: #138676; color: white; font-size: 66rpx; line-height: 116rpx; text-align: center; width: 116rpx; border-radius: 50%; margin: 70rpx auto 20rpx; }
+.order-center { text-align: center; margin: 16rpx auto 48rpx; }
+.order-status { color: #138676; background: #e5f6f3; padding: 6rpx 18rpx; border-radius: 24rpx; font-size: 22rpx; }
+.order-status.pending { color: #2674d0; background: #e8f1fd; }

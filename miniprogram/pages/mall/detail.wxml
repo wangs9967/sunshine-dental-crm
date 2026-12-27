@@ -22,5 +22,7 @@
         <view class="detail-description">{{item.description}}</view>
       </block>
     </view>
+    <navigator wx:if="{{item.in_stock}}" class="exchange-action" url="/pages/mall/confirm?id={{item.id}}">立即兑换</navigator>
+    <button wx:else disabled>已兑完</button>
   </block>
 </view>

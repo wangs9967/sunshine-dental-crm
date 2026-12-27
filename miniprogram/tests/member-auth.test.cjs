@@ -430,3 +430,97 @@ test('postponing a staff task refreshes its displayed time', async () => {
   assert.equal(task.data.items[0].statusName, '已延期');
   assert.equal(task.data.items[0].planned, '2030-04-06 09:00');
 });
+
+const exchangeProduct = { id: 'p', in_stock: true, points_price: '9007199254740993', name: '护理礼包' };
+const exchangeOrder = {
+  id: 'o', product_id: 'p', order_no: 'O1', quantity: 2, points_cost_total: '18014398509481986',
+  product_snapshot: { name: '护理礼包', points_price: exchangeProduct.points_price }, status: 'pending',
+  created_at: '2026-11-30T16:00:00.000001Z', verified_at: null,
+};
+
+test('exchange uses exact points, blocks double taps and reuses the unknown request across refresh', async () => {
+  const env = harness([{ data: realSession }, { data: exchangeProduct }, { data: { balance: '18014398509481987' } },
+    { offline: true }, { status: 401, error: { code: 'INVALID_SESSION', message: '登录过期' } },
+    { data: realSession }, { data: exchangeOrder }, { data: exchangeOrder }]);
+  await env.session.loginWithWechat();
+  const confirm = env.page('pages/mall/confirm.ts');
+  await confirm.onLoad({ id: 'p' });
+  confirm.change({ currentTarget: { dataset: { step: '1' } } });
+  assert.equal(confirm.data.remaining, '1');
+  assert.equal(confirm.data.cost, exchangeOrder.points_cost_total);
+  await Promise.all([confirm.submit(), confirm.submit()]);
+  assert.equal(env.requests.length, 4);
+  assert.equal(confirm.data.unknown, true);
+  for (const step of ['-1', '1']) {
+    confirm.change({ currentTarget: { dataset: { step } } });
+    assert.equal(confirm.data.quantity, 2);
+    assert.equal(confirm.data.unknown, true);
+  }
+  assert.equal(env.routes.length, 0);
+  await confirm.submit();
+  const posts = env.requests.filter((r) => r.url.endsWith('/exchange-orders'));
+  assert.equal(posts.length, 3);
+  assert.ok(posts[0].header['Idempotency-Key']);
+  for (const req of posts) {
+    assert.equal(req.header['Idempotency-Key'], posts[0].header['Idempotency-Key']);
+    assert.deepEqual({ ...req.data }, { product_id: 'p', quantity: 2 });
+  }
+  assert.equal(env.routes.at(-1), '/pages/mall/success?id=o');
+  const success = env.page('pages/mall/success.ts');
+  success.onLoad({ id: 'o' });
+  await success.onShow();
+  assert.equal(success.data.item.created, '2026-12-01 00:00');
+  assert.equal(success.data.item.points_cost_total, exchangeOrder.points_cost_total);
+});
+
+test('only a confirmed rejection unlocks quantity and permits a new exchange key', async () => {
+  const env = harness([{ data: realSession }, { data: exchangeProduct }, { data: { balance: '18014398509481986' } },
+    { offline: true }, { status: 409, error: { code: 'MONTHLY_LIMIT_EXCEEDED', message: '本月剩余可兑换 1 件' } },
+    { data: { ...exchangeOrder, quantity: 1, points_cost_total: exchangeProduct.points_price } }]);
+  await env.session.loginWithWechat();
+  const confirm = env.page('pages/mall/confirm.ts');
+  await confirm.onLoad({ id: 'p' });
+  const plus = { currentTarget: { dataset: { step: '1' } } };
+  const minus = { currentTarget: { dataset: { step: '-1' } } };
+  confirm.change(plus);
+  confirm.change(plus);
+  assert.equal(confirm.data.insufficient, true);
+  await confirm.submit();
+  assert.equal(env.requests.length, 3);
+  confirm.change(minus);
+  await confirm.submit();
+  const first = env.requests.at(-1);
+  confirm.change(minus);
+  assert.equal(confirm.data.quantity, 2);
+  await confirm.submit();
+  assert.equal(env.requests.at(-1).header['Idempotency-Key'], first.header['Idempotency-Key']);
+  assert.match(confirm.data.error, /本月剩余/);
+  assert.equal(confirm.data.unknown, false);
+  assert.equal(env.routes.length, 0);
+  confirm.change(minus);
+  await confirm.submit();
+  assert.equal(env.requests.at(-1).data.quantity, 1);
+  assert.notEqual(env.requests.at(-1).header['Idempotency-Key'], first.header['Idempotency-Key']);
+  assert.equal(env.routes.at(-1), '/pages/mall/success?id=o');
+});
+
+test('orders use member APIs for pagination, status filters and inaccessible details', async () => {
+  const env = harness([{ data: realSession }, { data: { items: [exchangeOrder], total: 2 } },
+    { data: { items: [{ ...exchangeOrder, id: 'o2' }], total: 2 } }, { data: { items: [], total: 0 } },
+    { status: 404, error: { code: 'NOT_FOUND', message: '订单不存在' } }]);
+  await env.session.loginWithWechat();
+  const list = env.page('pages/orders/index.ts');
+  await list.onShow();
+  await list.more();
+  assert.equal(list.data.items.length, 2);
+  assert.equal(env.requests.at(-1).data.page, 2);
+  await list.filter({ currentTarget: { dataset: { status: 'verified' } } });
+  assert.match(env.requests.at(-1).url, /members\/me\/exchange-orders$/);
+  assert.deepEqual({ ...env.requests.at(-1).data }, { page: 1, status: 'verified' });
+  assert.equal(list.data.items.length, 0);
+  const detail = env.page('pages/orders/detail.ts');
+  detail.onLoad({ id: 'other' });
+  await detail.onShow();
+  assert.equal(detail.data.item, null);
+  assert.equal(detail.data.error, '订单不存在');
+});

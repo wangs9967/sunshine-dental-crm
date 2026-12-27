@@ -9,13 +9,13 @@ export class RequestError extends Error {
 }
 
 export function request<T>(path: string, method: 'GET' | 'POST', data?: WechatMiniprogram.IAnyObject,
-  token?: string): Promise<T> {
+  token?: string, key?: string): Promise<T> {
   const origin = apiOrigin();
   if (!origin) return Promise.reject(new Error('尚未配置小程序服务地址，请联系门诊。'));
   return new Promise((resolve, reject) => {
     wx.request<Result<T>>({
       url: origin + '/api/v1' + path, method, data, timeout: 10000,
-      header: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      header: { ...(key ? { 'Idempotency-Key': key } : {}), 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       success: ({ data: result, statusCode }) => {
         if (statusCode >= 200 && statusCode < 300 && result?.success === true) {
           resolve(result.data);

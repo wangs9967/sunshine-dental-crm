@@ -13,6 +13,7 @@ class AuthSettings(BaseSettings):
         extra="ignore",
     )
 
+    business_timezone: Literal["Asia/Shanghai"] = "Asia/Shanghai"
     redis_host: str = "127.0.0.1"
     redis_port: int = 6379
     redis_db: int = 0
@@ -33,7 +34,6 @@ class AuthSettings(BaseSettings):
 
 
 class LocalSettings(AuthSettings):
-    business_timezone: Literal["Asia/Shanghai"] = "Asia/Shanghai"
     postgres_host: str = "127.0.0.1"
     postgres_port: int = 5432
     postgres_db: str = "sunshine_dental"

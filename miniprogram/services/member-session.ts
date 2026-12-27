@@ -1,3 +1,4 @@
+import { apiOrigin } from '../config/environment';
 import { memberRegistrationRoute, workspacePath } from '../config/navigation';
 import { RequestError, request, wechatCode } from './request';
 
@@ -32,7 +33,7 @@ export type MemberProfile = {
   registered_at: string;
 };
 
-let session: { tokens: Session; refresh?: Promise<void> } | undefined;
+let session: { tokens: Session; pending?: Map<string, string>; refresh?: Promise<void> } | undefined;
 let sceneToken: string | undefined;
 const restorePreference = 'sunshine-member-restore';
 
@@ -83,13 +84,13 @@ function invalidSession() {
   return new RequestError(401, 'INVALID_SESSION', '请重新微信登录。');
 }
 
-async function authorized<T>(path: string, method: 'GET' | 'POST', data?: WechatMiniprogram.IAnyObject): Promise<T> {
+async function authorized<T>(path: string, method: 'GET' | 'POST', data?: WechatMiniprogram.IAnyObject, key?: string): Promise<T> {
   const active = session;
   if (!active) throw invalidSession();
   const initial = active.tokens;
   let result: T;
   try {
-    result = await request<T>(path, method, data, initial.access_token);
+    result = await request<T>(path, method, data, initial.access_token, key);
   } catch (error) {
     if (session !== active) throw invalidSession();
     if (!(error instanceof RequestError) || error.status !== 401) throw error;
@@ -110,7 +111,7 @@ async function authorized<T>(path: string, method: 'GET' | 'POST', data?: Wechat
     if (session !== active) throw invalidSession();
     const renewed = active.tokens;
     try {
-      result = await request<T>(path, method, data, renewed.access_token);
+      result = await request<T>(path, method, data, renewed.access_token, key);
     } catch (cause) {
       if (session !== active) throw invalidSession();
       if (cause instanceof RequestError && cause.status === 401 && active.tokens === renewed) clearSession();
@@ -175,4 +176,41 @@ export async function logoutMember(): Promise<void> {
     if (!(error instanceof RequestError) || error.status !== 401) throw error;
   }
   if (!session || session === active) forgetMemberSession();
+}
+
+export type Order = {
+  id: string; order_no: string; product_id: string; quantity: number; points_cost_total: string;
+  status: 'pending' | 'verified'; created_at: string; verified_at: string | null;
+  product_snapshot: { name: string; cover_image_key: string | null; category: string | null; points_price: string };
+  cover: string; created: string; verified: string;
+};
+
+type OrderRow = Omit<Order, 'cover' | 'created' | 'verified'>;
+
+function displayOrder(row: OrderRow): Order {
+  const key = row.product_snapshot.cover_image_key;
+  const time = (value: string) => new Date(Date.parse(value) + 8 * 3600000).toISOString().slice(0, 16).replace('T', ' ');
+  return { ...row, cover: key ? apiOrigin() + '/api/v1/product-images/' + key : '',
+    created: time(row.created_at), verified: row.verified_at ? time(row.verified_at) : '' };
+}
+
+export async function loadOrder(id: string) {
+  return displayOrder(await authorized<OrderRow>('/exchange-orders/' + encodeURIComponent(id), 'GET'));
+}
+
+export async function loadOrders(page: number, status: string) {
+  const data = await authorized<{ items: OrderRow[]; total: number }>('/members/me/exchange-orders', 'GET',
+    status ? { page, status } : { page });
+  return { items: data.items.map(displayOrder), total: data.total };
+}
+
+export async function createOrder(product_id: string, quantity: number) {
+  if (!session) throw invalidSession();
+  const pending = session.pending ??= new Map<string, string>();
+  const signature = product_id + ':' + quantity;
+  const key = pending.get(signature) ?? Date.now() + '-' + Math.random().toString(36).slice(2);
+  pending.set(signature, key);
+  const order = await authorized<OrderRow>('/exchange-orders', 'POST', { product_id, quantity }, key);
+  pending.delete(signature);
+  return order;
 }
