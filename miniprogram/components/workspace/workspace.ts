@@ -1,6 +1,6 @@
 import { entryRoute, navigation, routes, routeUrl, workspaceLinks, workspacePath } from '../../config/navigation';
 import { endDemoSession, getDemoRole } from '../../services/demo-session';
-import { errorMessage, loadPoints, logoutMember, memberState } from '../../services/member-session';
+import { errorMessage, loadMemberProfile, loadPoints, logoutMember, memberState } from '../../services/member-session';
 import { RequestError } from '../../services/request';
 import { employeeSignedIn, loadStaffProfile, logoutEmployee } from '../../services/staff-session';
 import type { StaffProfile } from '../../services/staff-session';
@@ -10,6 +10,10 @@ Component({
   data: {
     permitted: false,
     realMember: false,
+    memberVersion: 0,
+    memberName: '',
+    memberNumber: '',
+    memberError: '',
     realEmployee: false,
     staffProfile: null as StaffProfile | null,
     staffError: '',
@@ -23,8 +27,12 @@ Component({
     links: [] as ReturnType<typeof workspaceLinks>,
     tabs: [] as ReadonlyArray<{ path: string; label: string }>,
   },
+  lifetimes: {
+    detached() { this.data.memberVersion++; },
+  },
   pageLifetimes: {
     show() {
+      this.data.memberVersion++;
       const pages = getCurrentPages();
       const page = pages[pages.length - 1];
       const path = `/${page.route}`;
@@ -43,6 +51,9 @@ Component({
       this.setData({
         permitted: true,
         realMember,
+        memberName: '',
+        memberNumber: '',
+        memberError: '',
         realEmployee,
         staffProfile: null,
         staffError: '',
@@ -57,14 +68,35 @@ Component({
         links: missingId ? [] : workspaceLinks(path, id),
         tabs: route.back ? [] : navigation[route.role].tabs,
       });
+      if (realMember && ['/pages/member/home', '/pages/member/profile'].includes(path)) this.fetchMember();
       if (realMember && path === '/pages/points/index') this.fetchPoints();
       if (realEmployee && ['/pages/staff/dashboard', '/pages/staff/profile'].includes(path)) this.fetchStaffProfile();
     },
     hide() {
-      this.setData({ permitted: false, staffProfile: null });
+      this.data.memberVersion++;
+      this.setData({ permitted: false, staffProfile: null, memberName: '', memberNumber: '', points: '', memberError: '' });
     },
   },
   methods: {
+    async fetchMember() {
+      const version = ++this.data.memberVersion;
+      this.setData({ memberError: '', memberName: '', memberNumber: '', points: '' });
+      try {
+        const profile = await loadMemberProfile();
+        if (version !== this.data.memberVersion) return;
+        const points = this.data.path === '/pages/member/home' ? await loadPoints() : '';
+        if (version === this.data.memberVersion && memberState() === 'member') {
+          this.setData({ memberName: profile.name, memberNumber: profile.member_no, points });
+        }
+      } catch (error) {
+        if (version !== this.data.memberVersion) return;
+        if (error instanceof RequestError && error.status === 401 && memberState() !== 'member') {
+          wx.reLaunch({ url: entryRoute });
+        } else {
+          this.setData({ memberError: errorMessage(error) });
+        }
+      }
+    },
     async fetchStaffProfile() {
       this.setData({ staffError: '' });
       try {

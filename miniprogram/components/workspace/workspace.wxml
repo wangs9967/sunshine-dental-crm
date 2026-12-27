@@ -4,6 +4,17 @@
       <text class="workspace-role">{{roleLabel}}</text>
       <view class="workspace-title">{{title}}</view>
     </view>
+    <view wx:if="{{realMember && (path === '/pages/member/home' || path === '/pages/member/profile')}}" class="workspace-panel">
+      <block wx:if="{{memberError}}">
+        <view>{{memberError}}</view>
+        <t-button size="small" variant="outline" bind:tap="fetchMember">重试</t-button>
+      </block>
+      <block wx:elif="{{memberNumber}}">
+        <view class="workspace-row"><text>会员姓名</text><text>{{memberName}}</text></view>
+        <view class="workspace-row"><text>会员编号</text><text>{{memberNumber}}</text></view>
+      </block>
+      <view wx:else>正在读取会员信息…</view>
+    </view>
     <view class="workspace-empty" wx:if="{{points !== ''}}">当前积分：{{points}} 分</view>
     <view wx:if="{{realEmployee && staffError}}" class="workspace-panel">
       <view>{{staffError}}</view>

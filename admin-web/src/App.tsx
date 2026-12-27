@@ -34,11 +34,12 @@ function AdminLayout({ role, path, navigate, onLogout, session, onExpired }: {
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState(false);
   const route = resolveRoute(path);
-  const groups = [...new Set(menu.map((item) => item.group))];
+  const visible = menu.filter(item => role === 'admin' || item.group !== '系统管理');
+  const groups = [...new Set(visible.map((item) => item.group))];
   const menuItems = groups.map((group) => ({
     type: 'group' as const,
     label: group,
-    children: menu.filter((item) => item.group === group).map((item) => ({
+    children: visible.filter((item) => item.group === group).map((item) => ({
       key: item.path,
       icon: <NavigationIcon name={item.icon} />,
       label: <a href={item.path} onClick={(event) => navigate(item.path, event)}>{item.title}</a>,
@@ -105,8 +106,9 @@ function AdminLayout({ role, path, navigate, onLogout, session, onExpired }: {
                       path={routePath(path)} session={session} navigate={navigate} onExpired={onExpired} />
                   : ['/mall/orders', '/mall/verifications'].includes(route.entry.path) && session ? <OrdersPage key={routePath(path)}
                       path={routePath(path)} session={session} navigate={navigate} onExpired={onExpired} />
-                  : <WorkspacePage key={path} title={title} dashboard={route.entry.path === '/dashboard'}
-                      searchable={route.title === route.entry.title && route.entry.path !== '/settings'} navigate={navigate} />}
+                  : session && visible.includes(route.entry)
+                    ? <WorkspacePage key={path} path={route.entry.path} session={session} onExpired={onExpired} navigate={navigate} />
+                    : <ErrorState title="当前身份无权查看此页面" />}
               </Suspense>
             ) : <ErrorState title="该页面不存在，请从左侧菜单选择页面。" />}
           </PageContainer>

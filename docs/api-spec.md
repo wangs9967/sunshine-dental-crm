@@ -54,7 +54,7 @@ V1.0 目标契约。所有路径以 `/api/v1` 开头，当前已注册接口以�
 | POST /auth/logout | 已认证 | 撤销当前会话，返回 logged_out。 |
 | GET /auth/me | 已认证 | account_id、selected_role、available_roles、registration_required。会员与员工分别显式登录；每个会话只暴露该登录身份。 |
 | POST /auth/select-role | 待开放 | 保留契约。本阶段使用会员、员工各自的登录入口。 |
-| GET /clinic-profile | 公开 | 门诊名称、联系电话、地址、导航坐标、隐私协议和服务协议入口。仅返回公开配置。 |
+| GET /clinic-profile | 公开 | 门诊名称、联系电话、地址、导航坐标、隐私协议和服务协议入口。仅返回公开配置 name、phone、address、latitude、longitude、privacy、terms，未提供的可选字段为 null，协议为纯文本。 |
 | POST /members/register | R1 | name、birthday、phone 必填，可选 scene_token。返回 201，data 包含 Member 字段及 `session` 和 `source_status`。重复注册返回 409 MEMBER_ALREADY_REGISTERED。有效首次扫码建立首次归属。 |
 | GET /members/me | R2 | 返回本人 Member。 |
 | PATCH /members/me | R3 | 允许字段和手机号验证按业务确认开放。当前冻结为不可提交，开放后返回 Member。 |
@@ -90,11 +90,11 @@ V1.0 目标契约。所有路径以 `/api/v1` 开头，当前已注册接口以�
 | 方法与路径 | 权限组 | 请求和响应 |
 |---|---|---|
 | GET /staff/me | R5 | 当前 Staff。 |
-| GET /staff/me/qr-code | R5 | 当前员工来源码状态及 expires_at。服务端只保存摘要，已签发明文无法再次读取。 |
-| POST /staff/me/qr-token/rotate | R5 | 串行作废旧码并返回本次新二维码展示数据及 expires_at，不缓存响应。 |
+| GET /staff/me/qr-code | R5 | 当前员工来源码 status（none、active、expired、revoked）、expires_at 及是否具备签发配置 can_rotate。查询不换码、不续期。服务端只保存摘要，已签发明文无法再次读取。 |
+| POST /staff/me/qr-token/rotate | R5 | 串行作废旧码并返回本次微信小程序码 image（图片 data URI）及 expires_at，不缓存响应。自签发起 30 天（2592000 秒）内可多次邀请新会员，达到 expires_at 即失效。换码成功旧码立即失效，失败不撤销原码。微信未配置返回 503，微信生成失败返回 502。 |
 | GET /staff/me/customers | R6 | 当前负责人为本人的 Customer 列表，筛选 q、visit_status、consume_status、deal_status。q 支持姓名、会员编号或完整手机号精确检索。 |
 | GET /customers/{id} | R6 | 可见的 Customer 及当前归属。 |
-| PATCH /customers/{id}/status | R6 | 三类运营状态独立更新，至少传一个字段；返回 Customer。 |
+| PATCH /customers/{id}/status | R6 | 三类运营状态独立更新，至少传一个字段，返回 Customer。微信原生 wx.request 兼容同路径 POST 携带 X-HTTP-Method-Override: PATCH，仅此接口支持。 |
 | GET /customers/{id}/followups | R6 | Followup 列表，筛选 contact_type、from、to。 |
 | POST /customers/{id}/followups | R6 | contact_type、content 必填，可传 followup_at、customer_feedback、effective_contact、gift_given、gift_name、next_followup_at。返回 Followup。家访用 home_visit。 |
 | POST /customers/{id}/transfer | R7 | 首次分配与转移共用。to_staff_id、reason、expected_assignment_id 均必填，reason 去首尾空白后为 1–500 字。expected_assignment_id 显式传 null 表示无当前归属，传 UUID 表示操作者看到的当前归属记录。成功返回 200，data 含 current_assignment 和 previous_assignment_id（首次分配为 null）。 |
@@ -110,7 +110,7 @@ V1.0 目标契约。所有路径以 `/api/v1` 开头，当前已注册接口以�
 
 | 方法与路径 | 权限组 | 请求和响应 |
 |---|---|---|
-| GET /admin/dashboard | R11 | 返回会员数、待跟进任务数、上架商品数、待核销订单数，附 as_of。 |
+| GET /admin/dashboard | R11 | 返回会员数 members、待跟进任务数 pending_tasks（pending 和 postponed）、上架商品数 published_products、待核销订单数 pending_orders，附 as_of。 |
 | GET /admin/members、GET /admin/members/{id} | R11 | Member 列表或详情，列表按 q、status、staff_id 过滤。q 支持姓名、会员编号或完整手机号精确检索，staff_id 只匹配当前负责人。 |
 | GET /admin/staff、GET /admin/staff/{id} | R12 | Staff 列表或详情，筛选 role、status、q（员工姓名或编号）。未分配员工编号时 employee_no 为 null。 |
 | POST /admin/staff | R13 管理员 | display_name、employee_no 必填。只开通普通员工，服务端设置 role=employee、status=active。成功返回 201 和 Staff，重复工号返回 409 EMPLOYEE_NO_EXISTS。 |
@@ -134,7 +134,7 @@ V1.0 目标契约。所有路径以 `/api/v1` 开头，当前已注册接口以�
 | GET /admin/verifications | R11 | 已核销 Order 列表，按 verified_at、id 倒序分页，筛选 verified_by_account_id、from、to（核销时间）。 |
 | GET /admin/settings、PATCH /admin/settings/{key} | R17 | 读写经批准的配置项，更新传 value，返回 key、value、updated_at。BUSINESS_TIMEZONE 只读展示。 |
 | GET /admin/roles | R18 | 四角色固定权限说明。目录只读，角色分配受员工管理权限约束。 |
-| GET /admin/audit-logs | R18 | 脱敏日志列表，筛选 module、action、actor_account_id、from、to。 |
+| GET /admin/audit-logs | R18 | 脱敏日志分页，筛选 module、action、actor_account_id、from、to（左闭右开）。仅返回 id、created_at、actor_account_id、actor_role、module、action、target_type、target_id、request_id（服务端 UUID）、outcome（已知结果或错误码）。不能安全识别的请求编号和结果返回 null。 |
 
 ### 客户归属写入
 

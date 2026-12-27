@@ -72,3 +72,12 @@ test('passes 403, invalid sessions and ambiguous network errors to the caller wi
     '/api/v1/customers/member/transfer', '/api/v1/auth/refresh',
   ]);
 });
+
+test.each(['manager', 'admin'])('%s patches just the selected customer status', async role => {
+  const fetch = vi.fn().mockResolvedValueOnce(session(role)).mockResolvedValueOnce(success({}));
+  vi.stubGlobal('fetch', fetch);
+  const client = await AdminSession.login('test-user', 'test-password');
+  await client.updateCustomerStatus('member', 'visit_status', 'visited');
+  expect(fetch.mock.calls[1][0]).toBe('/api/v1/customers/member/status');
+  expect(fetch.mock.calls[1][1]).toMatchObject({ method: 'PATCH', body: '{"visit_status":"visited"}' });
+});

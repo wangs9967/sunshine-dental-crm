@@ -1,0 +1,9 @@
+<view class="workspace">
+  <view class="workspace-panel">
+    <view wx:if="{{error}}">{{error}}<button bindtap="onShow">重新查询</button></view>
+    <view wx:else>{{message}}</view>
+    <image wx:if="{{image}}" src="{{image}}" mode="widthFix" style="width:100%" />
+    <view wx:if="{{expiry}}">有效期至 {{expiry}}</view>
+    <button type="primary" loading="{{loading}}" disabled="{{loading || !enabled}}" bindtap="rotate">生成新邀请小程序码</button>
+  </view>
+</view>

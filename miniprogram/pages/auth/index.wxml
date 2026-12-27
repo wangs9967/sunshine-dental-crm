@@ -17,6 +17,10 @@
       <t-button theme="primary" variant="text" block loading="{{opening && action === 'bind'}}" disabled="{{opening}}" bind:tap="staffBind">扫描员工绑定二维码</t-button>
     </view>
   </view>
+  <view class="entry-panel">
+    <navigator url="/pages/member/clinic">联系门诊 ›</navigator>
+    <navigator url="/pages/member/privacy">隐私政策及服务协议 ›</navigator>
+  </view>
   <view wx:if="{{demoAvailable}}" class="entry-panel">
     <view class="entry-note">演示入口 · 无需微信认证</view>
     <view class="entry-option">

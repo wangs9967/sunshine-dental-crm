@@ -1,0 +1,10 @@
+<view class="workspace">
+  <view class="workspace-panel" wx:if="{{error}}">{{error}}<button bindtap="onLoad">重试</button></view>
+  <view class="workspace-empty" wx:elif="{{!clinic}}">正在加载…</view>
+  <view wx:else class="workspace-panel">
+    <view class="workspace-row">隐私政策</view>
+    <text>{{clinic.privacy || '门诊暂未提供隐私政策'}}</text>
+    <view class="workspace-row">服务协议</view>
+    <text>{{clinic.terms || '门诊暂未提供服务协议'}}</text>
+  </view>
+</view>

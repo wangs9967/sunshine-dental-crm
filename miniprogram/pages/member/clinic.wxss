@@ -1,0 +1,2 @@
+@import "../../components/workspace/workspace.wxss";
+.workspace-panel { overflow-wrap: anywhere; white-space: pre-wrap; }

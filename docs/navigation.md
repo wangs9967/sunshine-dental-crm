@@ -29,7 +29,7 @@
 | /pages/staff/profile | 当前员工资料、会话退出 | R5 |
 | /pages/staff/qrcode | 员工来源码、过期与换码，首次展示或重开页面时显式签发 | R5 |
 | /pages/staff/customers | 当前负责客户、筛选和搜索 | R6 |
-| /pages/staff/customer-invite | 新增客户入口，展示来源码并引导客户扫码注册 | R5 |
+| /pages/staff/customer-invite | 新增客户入口，与 /pages/staff/qrcode 共用页面，工作台「邀请客户」直接进入该页面，引导客户扫码注册 | R5 |
 | /pages/staff/customer-detail?id= | 客户运营资料，独立展示到店、消费、成交 | R6 |
 | /pages/staff/followup-create?id= | 普通运营跟进 | R6 |
 | /pages/staff/followup-history?id= | 运营跟进与家访历史 | R6 |

@@ -19,7 +19,7 @@ function harness(responses, storage = new Map(), scanResult = '') {
   const cache = new Map();
   let definition;
   const context = vm.createContext({
-    setInterval, clearInterval,
+    setInterval, clearInterval, setTimeout, clearTimeout,
     wx: {
       getAccountInfoSync: () => ({ miniProgram: { envVersion: 'develop' } }),
       login: (options) => options.success({ code: 'fixture-code' }),
@@ -576,4 +576,81 @@ test('credential rotates in memory, clears on hide and scan posts only a token',
   assert.match(staff.requests.at(-1).url, /exchange-orders\/verify$/);
   assert.deepEqual({ ...staff.requests.at(-1).data }, { token });
   assert.ok(!JSON.stringify(verify.data).includes(token));
+});
+
+test('public clinic and privacy pages do not require or send a session', async () => {
+  for (const name of ['clinic', 'privacy']) {
+    const env = harness([{ data: { name: 'test', phone: null, privacy: null } }]);
+    const page = env.page('pages/member/' + name + '.ts');
+    await page.onLoad();
+    assert.equal(page.data.clinic.phone, null);
+    assert.equal(env.requests[0].header.Authorization, undefined);
+    assert.match(env.requests[0].url, /clinic-profile$/);
+  }
+});
+
+test('status picker changes one field through the native transport', async () => {
+  const id = '00000000-0000-0000-0000-000000000001';
+  const initial = { id, visit_status: 'visited', consume_status: 'not_consumed', deal_status: 'not_dealt' };
+  const env = harness([{ data: initial }, { data: { ...initial, deal_status: 'dealt' } }]);
+  env.staff.setStaffCustomerSession(employeeSession);
+  const page = env.page('pages/staff/customer-detail.ts');
+  page.onLoad({ id });
+  await page.onShow();
+  await page.changeStatus({ currentTarget: { dataset: { index: 2 } }, detail: { value: '1' } });
+  assert.equal(env.requests[1].method, 'POST');
+  assert.equal(env.requests[1].header['X-HTTP-Method-Override'], 'PATCH');
+  assert.equal(JSON.stringify(env.requests[1].data), '{"deal_status":"dealt"}');
+  assert.equal(page.data.customer.consume_status, 'not_consumed');
+  assert.equal(page.data.customer.deal_status, 'dealt');
+});
+
+test('source code status never reissues on open and the image clears on hide', async () => {
+  const env = harness([{ data: { status: 'none', can_rotate: true } },
+    { data: { image: 'fixture', expires_at: new Date(Date.now() + 60000).toISOString() } }]);
+  env.staff.setStaffCustomerSession(employeeSession);
+  const page = env.page('pages/staff/qrcode.ts');
+  await page.onShow();
+  assert.equal(env.requests.length, 1);
+  assert.equal(env.requests[0].method, 'GET');
+  await page.load(true);
+  assert.equal(page.data.image, 'fixture');
+  page.onHide();
+  assert.equal(page.data.image, '');
+});
+
+test('home and profile only render the current member summary, with retry and zero points', async () => {
+  const profile = { name: 'Test', member_no: 'M0001', phone_masked: 'not-rendered' };
+  const env = harness([{ data: realSession }, { offline: true }, { data: profile },
+    { data: { balance: '0' } }, { data: profile }]);
+  await env.session.loginWithWechat();
+  const workspace = env.page('components/workspace/workspace.ts');
+  workspace.setData({ permitted: true, realMember: true, path: '/pages/member/home' });
+  await workspace.fetchMember();
+  assert.ok(workspace.data.memberError);
+  await workspace.fetchMember();
+  assert.equal(workspace.data.memberName, 'Test');
+  assert.equal(workspace.data.points, '0');
+  assert.equal(workspace.data.memberError, '');
+  workspace.pageLifetimes.hide.call(workspace);
+  assert.equal(workspace.data.memberNumber, '');
+  workspace.setData({ permitted: true, path: '/pages/member/profile' });
+  await workspace.fetchMember();
+  assert.equal(workspace.data.memberNumber, 'M0001');
+  assert.equal(workspace.data.points, '');
+  assert.equal(env.requests.length, 5);
+});
+
+test('hidden member summary ignores a delayed response', async () => {
+  let delayed;
+  const env = harness([{ data: realSession }, request => { delayed = request; }]);
+  await env.session.loginWithWechat();
+  const workspace = env.page('components/workspace/workspace.ts');
+  workspace.setData({ permitted: true, realMember: true, path: '/pages/member/home' });
+  const pending = workspace.fetchMember();
+  workspace.pageLifetimes.hide.call(workspace);
+  delayed.success({ statusCode: 200, data: { success: true, data: { name: 'stale', member_no: 'M1' } } });
+  await pending;
+  assert.equal(workspace.data.memberName, '');
+  assert.equal(env.requests.length, 2);
 });

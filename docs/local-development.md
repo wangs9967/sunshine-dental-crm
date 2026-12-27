@@ -69,7 +69,11 @@ if (-not (Test-Path project.config.json)) {
 }
 ```
 
-在 [微信开发者工具](https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html) 导入 `miniprogram/`。项目配置已启用 TypeScript 编译。使用工具支持的游客或测试项目模式，可在模拟器检查「阳光口腔」占位首页。使用 TDesign 组件的页面需要先执行开发者工具的「工具 → 构建 npm」。真机预览需要满足微信平台的账号、AppID 和开发权限要求。
+在 [微信开发者工具](https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html) 导入 `miniprogram/`。项目配置已启用 TypeScript 编译。使用已获授权的测试 AppID 验证微信登录及预览。在手机上访问开发服务前，须配置手机可达的隔离 API 地址并验证 /health，127.0.0.1 仅指向当前设备。使用 TDesign 组件的页面需要先执行开发者工具的「工具 → 构建 npm」。真机预览需要满足微信平台的账号、AppID 和开发权限要求。
+
+公开门诊信息从 CLINIC_PHONE、CLINIC_ADDRESS、CLINIC_LATITUDE、CLINIC_LONGITUDE、CLINIC_PRIVACY_TEXT、CLINIC_TERMS_TEXT 读取。协议使用经批准的纯文本。缺项不显示虚构数据。
+
+员工邀请来源码有效期 EMPLOYEE_QR_TTL_SECONDS 默认 2592000 秒（30 天），无需额外配置。此项仅用于新会员来源码，不影响 10 分钟员工绑定码和 5 分钟订单核销码。签发需已授权的微信小程序服务配置。通过微信稳定令牌接口及 getwxacodeunlimit 生成指向 pages/auth/index 的小程序码。EMPLOYEE_QR_ENV_VERSION 默认 release 并检查已发布路径。仅在隔离环境明确设为 develop 或 trial 时，打开对应开发版或体验版并关闭已发布路径检查，需确保对应版本已包含该页面且扫码账号有权限。未配置或微信生成失败时不作废旧码。开发预览成功不能证明线上页面已发布或来源码可用。
 
 ## 停止本地依赖
 

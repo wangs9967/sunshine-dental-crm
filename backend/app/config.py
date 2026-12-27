@@ -14,6 +14,14 @@ class AuthSettings(BaseSettings):
     )
 
     business_timezone: Literal["Asia/Shanghai"] = "Asia/Shanghai"
+    clinic_phone: str | None = None
+    clinic_address: str | None = None
+    clinic_latitude: float | None = Field(None, ge=-90, le=90)
+    clinic_longitude: float | None = Field(None, ge=-180, le=180)
+    clinic_privacy_text: str | None = None
+    clinic_terms_text: str | None = None
+    employee_qr_env_version: Literal["release", "trial", "develop"] = "release"
+    employee_qr_ttl_seconds: int = Field(default=2_592_000, gt=0)
     redis_host: str = "127.0.0.1"
     redis_port: int = 6379
     redis_db: int = 0

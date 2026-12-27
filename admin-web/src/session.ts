@@ -182,6 +182,12 @@ export class AdminSession {
     });
   }
 
+  async updateCustomerStatus(memberId: string, field: 'visit_status' | 'consume_status' | 'deal_status', value: string) {
+    await this.request('/customers/' + encodeURIComponent(memberId) + '/status', {
+      method: 'PATCH', body: JSON.stringify({ [field]: value }),
+    });
+  }
+
   async transferCustomer(memberId: string, data: {
     to_staff_id: string;
     expected_assignment_id: string | null;

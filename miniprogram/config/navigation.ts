@@ -42,6 +42,7 @@ export const routes: Readonly<Record<string, WorkspaceRoute>> = {
     role: 'member', title: '会员首页',
     links: [
       { path: '/pages/points/index', label: '我的积分' },
+      { path: '/pages/member/clinic', label: '联系门诊' },
       { path: '/pages/mall/index', label: '积分商城' },
       { path: '/pages/orders/index', label: '我的订单' },
       { path: '/pages/member/profile', label: '个人中心' },
@@ -89,6 +90,8 @@ export const routes: Readonly<Record<string, WorkspaceRoute>> = {
   '/pages/member/profile': {
     role: 'member', title: '个人中心',
     links: [
+      { path: '/pages/member/clinic', label: '联系门诊' },
+      { path: '/pages/member/privacy', label: '隐私政策及服务协议' },
       { path: '/pages/member/profile-details', label: '会员资料' },
     ],
   },
@@ -101,10 +104,14 @@ export const routes: Readonly<Record<string, WorkspaceRoute>> = {
     links: [
       { path: '/pages/staff/customers', label: '客户列表' },
       { path: '/pages/staff/tasks', label: '回访任务' },
+      { path: '/pages/staff/qrcode', label: '邀请客户' },
       { path: '/pages/staff/verify', label: '扫码核销' },
       { path: '/pages/staff/profile', label: '员工资料' },
     ],
   },
+  '/pages/member/privacy': { role: 'member', title: '隐私政策及服务协议', back: '/pages/member/profile', links: [] },
+  '/pages/member/clinic': { role: 'member', title: '联系门诊', back: '/pages/member/profile', links: [] },
+  '/pages/staff/qrcode': { role: 'employee', title: '邀请客户', back: '/pages/staff/dashboard', links: [] },
   '/pages/staff/verify': {
     role: 'employee', title: '扫码核销', back: '/pages/staff/dashboard', links: [],
   },

@@ -88,20 +88,30 @@ def login_identity(db: Session, openid: str) -> Identity:
 def _source_employee(db: Session, token: str) -> UUID | None:
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", token):
         return None
-    return db.scalar(
-        select(EmployeeQrToken.staff_id)
-        .join(StaffProfile, StaffProfile.id == EmployeeQrToken.staff_id)
-        .join(Account, Account.id == StaffProfile.account_id)
-        .where(
-            EmployeeQrToken.token_hash == hashlib.sha256(token.encode("ascii")).digest(),
-            EmployeeQrToken.revoked_at.is_(None),
-            EmployeeQrToken.expires_at > datetime.now(UTC),
-            StaffProfile.status == "active", StaffProfile.disabled_at.is_(None),
+    digest = hashlib.sha256(token.encode("ascii")).digest()
+    candidate = db.scalar(select(EmployeeQrToken.staff_id).where(EmployeeQrToken.token_hash == digest))
+    if candidate is None:
+        return None
+    # Rotation locks the staff row before touching any token. Keep the same order here.
+    staff_id = db.scalar(
+        select(StaffProfile.id).where(
+            StaffProfile.id == candidate, StaffProfile.status == "active", StaffProfile.disabled_at.is_(None),
             StaffProfile.role.in_(["employee", "manager", "admin"]),
-            Account.status == "active",
-        )
-        .with_for_update(read=True, of=(EmployeeQrToken, StaffProfile)),
+        ).with_for_update(read=True)
     )
+    if staff_id is None:
+        return None
+    expiry = db.scalar(
+        select(EmployeeQrToken.expires_at).where(
+            EmployeeQrToken.staff_id == staff_id, EmployeeQrToken.token_hash == digest,
+            EmployeeQrToken.revoked_at.is_(None),
+        ).with_for_update(read=True)
+    )
+    if expiry is None:
+        return None
+    active = db.scalar(select(Account.id).join(StaffProfile, StaffProfile.account_id == Account.id)
+                       .where(StaffProfile.id == staff_id, Account.status == "active"))
+    return staff_id if active is not None and expiry > datetime.now(UTC) else None
 
 
 def register_member(

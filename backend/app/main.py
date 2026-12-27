@@ -8,6 +8,7 @@ from app.access_routes import router as access_router
 from app.auth.routes import members_router, router
 from app.auth.sessions import SessionService
 from app.config import AuthSettings
+from app.operations import router as operations_router
 from app.db.session import database_engine
 from app.followups import router as followup_router
 from app.http import install_http_handlers
@@ -42,6 +43,7 @@ install_http_handlers(app)
 app.include_router(router)
 app.include_router(members_router)
 app.include_router(access_router)
+app.include_router(operations_router)
 app.include_router(followup_router)
 app.include_router(points_router)
 app.include_router(member_points_router)

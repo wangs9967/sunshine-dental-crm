@@ -1,10 +1,10 @@
-import { Button, Card, Descriptions, Input, Select, Space, Table } from 'antd';
+import { Alert, Button, Card, Descriptions, Input, Select, Space, Table } from 'antd';
 import { useState } from 'react';
 import type { Navigate } from '../App';
 import { EmptyState, ErrorState, LoadingState, StatusTag } from '../components/page';
 import { OpenStaff, StaffAccount } from '../components/staff';
 import type { Staff } from '../components/staff';
-import type { AdminSession } from '../session';
+import { AdminRequestError, type AdminSession } from '../session';
 import { useAdminRead as useRead } from '../useAdminRead';
 
 type Member = {
@@ -121,7 +121,31 @@ function DirectoryDetail({ base, path, session, navigate, onExpired }: Omit<Page
   const id = path.slice(base.length + 1);
   const validId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id);
   const result = useRead<MemberDetail | Staff>(session, validId ? (member ? '/members/' : '/staff/') + id : undefined);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
   const row = result.data;
+
+  function statusField(field: 'visit_status' | 'consume_status' | 'deal_status', label: string, choices: string[]) {
+    if (!row || !('visit_status' in row)) return null;
+    return <Descriptions.Item key={field} label={label}>
+      <Select aria-label={label} disabled={saving} value={row[field]} style={{ minWidth: 104 }}
+        options={choices.map(value => ({ value, label: operational[value] }))}
+        onChange={async value => {
+          if (!value || saving) return;
+          setSaving(true);
+          setError('');
+          try {
+            await session.updateCustomerStatus(id, field, value);
+            result.retry();
+          } catch (issue) {
+            if (issue instanceof AdminRequestError && issue.status === 401) onExpired();
+            else setError(issue instanceof AdminRequestError ? issue.message : '状态更新失败，请重试。');
+          } finally {
+            setSaving(false);
+          }
+        }} />
+    </Descriptions.Item>;
+  }
   return <Space direction="vertical" size="middle" style={{ display: 'flex' }}>
     <a href={base} onClick={(event) => navigate(base, event)}>返回列表</a>
     {!validId ? <ErrorState title="该资料不存在。" />
@@ -136,15 +160,16 @@ function DirectoryDetail({ base, path, session, navigate, onExpired }: Omit<Page
           <Descriptions.Item label="会员状态"><ProfileStatus status={row.status} member /></Descriptions.Item>
           <Descriptions.Item label="来源员工">{row.source_employee_name ?? '未关联'}</Descriptions.Item>
           <Descriptions.Item label="当前负责人">{row.current_staff_name ?? '未分配'}</Descriptions.Item>
-          <Descriptions.Item label="到店状态">{operational[row.visit_status ?? ''] ?? '—'}</Descriptions.Item>
-          <Descriptions.Item label="消费状态">{operational[row.consume_status ?? ''] ?? '—'}</Descriptions.Item>
-          <Descriptions.Item label="成交状态">{operational[row.deal_status ?? ''] ?? '—'}</Descriptions.Item>
+          {statusField('visit_status', '到店状态', ['not_visited', 'visited'])}
+          {statusField('consume_status', '消费状态', ['not_consumed', 'consumed'])}
+          {statusField('deal_status', '成交状态', ['not_dealt', 'dealt'])}
         </Descriptions> : <Descriptions column={{ xs: 1, sm: 2 }} title="员工档案">
           <Descriptions.Item label="员工编号">{row.employee_no ?? '—'}</Descriptions.Item>
           <Descriptions.Item label="姓名">{row.display_name}</Descriptions.Item>
           <Descriptions.Item label="角色">{roleLabel(row.role)}</Descriptions.Item>
         </Descriptions>}
       </Card> : <LoadingState />}
+    {error && <Alert type="error" message={error} />}
     {row && 'wechat_bound' in row && <StaffAccount key={row.id} initial={row} session={session} onExpired={onExpired} />}
   </Space>;
 }

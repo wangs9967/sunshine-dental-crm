@@ -1,0 +1,11 @@
+<view class="workspace">
+  <view class="workspace-panel" wx:if="{{error}}">{{error}}<button bindtap="onLoad">重试</button></view>
+  <view class="workspace-empty" wx:elif="{{!clinic}}">正在加载…</view>
+  <view wx:else class="workspace-panel">
+    <view class="workspace-row">{{clinic.name}}</view>
+    <button disabled="{{!clinic.phone}}" bindtap="call">{{clinic.phone || '电话暂未提供'}}</button>
+    <view class="workspace-row">{{clinic.address || '地址暂未提供'}}</view>
+    <button disabled="{{!clinic.address}}" bindtap="copy">复制地址</button>
+    <button disabled="{{clinic.latitude == null || clinic.longitude == null}}" bindtap="map">打开地图</button>
+  </view>
+</view>

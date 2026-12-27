@@ -74,7 +74,7 @@ function invalidSession() {
   return new RequestError(401, 'INVALID_SESSION', '员工会话已失效，请重新登录。');
 }
 
-async function staffRequest<T>(path: string, method: 'GET' | 'POST', data?: Record<string, string | number>): Promise<T> {
+export async function staffRequest<T>(path: string, method: 'GET' | 'POST' | 'PATCH', data?: Record<string, string | number>): Promise<T> {
   const active = session;
   if (!active) throw invalidSession();
   try {

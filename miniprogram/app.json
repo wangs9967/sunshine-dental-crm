@@ -21,6 +21,9 @@
     "pages/staff/home-visit",
     "pages/staff/followup-history",
     "pages/staff/profile",
+    "pages/member/clinic",
+    "pages/member/privacy",
+    "pages/staff/qrcode",
     "pages/member/register"
   ],
   "window": {

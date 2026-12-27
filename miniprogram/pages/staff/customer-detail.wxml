@@ -14,9 +14,9 @@
     <view class="workspace-row"><text>会员编号</text><text>{{customer.member_no}}</text></view>
     <view class="workspace-row"><text>生日</text><text>{{customer.birthday}}</text></view>
     <view class="workspace-row"><text>手机号</text><text>{{customer.phone_masked}}</text></view>
-    <view class="workspace-row"><text>到店状态</text><text>{{customer.statuses[0]}}</text></view>
-    <view class="workspace-row"><text>消费状态</text><text>{{customer.statuses[1]}}</text></view>
-    <view class="workspace-row"><text>成交状态</text><text>{{customer.statuses[2]}}</text></view>
+    <picker disabled="{{saving}}" data-index="0" range="{{options[0]}}" value="{{customer.statuses[0] === options[0][1] ? 1 : 0}}" bindchange="changeStatus"><view class="workspace-row"><text>到店状态</text><text>{{customer.statuses[0]}} ›</text></view></picker>
+    <picker disabled="{{saving}}" data-index="1" range="{{options[1]}}" value="{{customer.statuses[1] === options[1][1] ? 1 : 0}}" bindchange="changeStatus"><view class="workspace-row"><text>消费状态</text><text>{{customer.statuses[1]}} ›</text></view></picker>
+    <picker disabled="{{saving}}" data-index="2" range="{{options[2]}}" value="{{customer.statuses[2] === options[2][1] ? 1 : 0}}" bindchange="changeStatus"><view class="workspace-row"><text>成交状态</text><text>{{customer.statuses[2]}} ›</text></view></picker>
     <navigator class="workspace-row" url="/pages/staff/followup-create?id={{id}}">新增跟进 ›</navigator>
     <navigator class="workspace-row" url="/pages/staff/home-visit?id={{id}}">家访记录 ›</navigator>
     <navigator class="workspace-row" url="/pages/staff/followup-history?id={{id}}">跟进历史 ›</navigator>
