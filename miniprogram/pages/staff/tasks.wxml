@@ -1,5 +1,5 @@
 <view class="workspace workspace-with-tabs">
-  <view class="workspace-hero"><view class="workspace-role">员工端</view><view class="workspace-title">回访任务</view></view>
+  <view class="page-heading">回访任务</view>
   <view class="workspace-panel">
     <view wx:if="{{loading}}" class="workspace-row">正在加载…</view>
     <block wx:elif="{{error}}"><view class="workspace-row">{{error}}</view><t-button block variant="outline" bindtap="retry">重试</t-button></block>
@@ -35,9 +35,9 @@
     </view>
   </view>
   <view class="workspace-tabs">
-    <navigator class="workspace-tab" url="/pages/staff/dashboard" open-type="reLaunch">工作台</navigator>
-    <navigator class="workspace-tab" url="/pages/staff/customers" open-type="reLaunch">客户</navigator>
-    <view class="workspace-tab workspace-current">回访</view>
-    <navigator class="workspace-tab" url="/pages/staff/profile" open-type="reLaunch">我的</navigator>
+    <navigator class="workspace-tab" url="/pages/staff/dashboard" open-type="reLaunch"><text class="tab-icon">⌂</text>工作台</navigator>
+    <navigator class="workspace-tab" url="/pages/staff/customers" open-type="reLaunch"><text class="tab-icon">◎</text>客户</navigator>
+    <view class="workspace-tab workspace-current"><text class="tab-icon">▤</text>回访</view>
+    <navigator class="workspace-tab" url="/pages/staff/profile" open-type="reLaunch"><text class="tab-icon">○</text>我的</navigator>
   </view>
 </view>

@@ -1,8 +1,5 @@
 <view class="workspace workspace-with-tabs">
-  <view class="workspace-hero">
-    <text class="workspace-role">员工端</text>
-    <view class="workspace-title">客户列表</view>
-  </view>
+  <view class="page-heading">我的客户</view>
   <view wx:if="{{!loginRequired}}" class="workspace-panel">
     <view class="customer-search">
       <input value="{{keyword}}" maxlength="80" placeholder="姓名、会员编号或完整手机号" confirm-type="search"
@@ -40,8 +37,8 @@
   </view>
   <view class="workspace-tabs" aria-label="员工端导航">
     <block wx:for="{{tabs}}" wx:key="path">
-      <view wx:if="{{item.path === '/pages/staff/customers'}}" class="workspace-tab workspace-current">{{item.label}}</view>
-      <navigator wx:else class="workspace-tab" url="{{item.path}}" open-type="reLaunch">{{item.label}}</navigator>
+      <view wx:if="{{item.path === '/pages/staff/customers'}}" class="workspace-tab workspace-current"><text class="tab-icon">{{item.label === '工作台' ? '⌂' : item.label === '客户' ? '◎' : item.label === '回访' ? '▤' : '○'}}</text>{{item.label}}</view>
+      <navigator wx:else class="workspace-tab" url="{{item.path}}" open-type="reLaunch"><text class="tab-icon">{{item.label === '工作台' ? '⌂' : item.label === '客户' ? '◎' : item.label === '回访' ? '▤' : '○'}}</text>{{item.label}}</navigator>
     </block>
   </view>
 </view>

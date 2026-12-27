@@ -1,8 +1,5 @@
 <view class="workspace">
-  <view class="workspace-hero">
-    <text class="workspace-role">员工端</text>
-    <view class="workspace-title">客户详情</view>
-  </view>
+  <view class="page-heading">客户详情</view>
   <view wx:if="{{loading}}" class="workspace-empty">正在读取客户资料…</view>
   <view wx:elif="{{error}}" class="workspace-panel">
     <view class="customer-message">{{error}}</view>

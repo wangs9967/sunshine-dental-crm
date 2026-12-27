@@ -123,3 +123,11 @@ button:focus-visible, a:focus-visible { outline: 2px solid #2878d8; outline-offs
 .order-result { display: grid; grid-template-columns: 1.45fr 1.45fr 1fr .8fr auto auto; gap: 16px;
   align-items: center; overflow-wrap: anywhere; }
 @media (max-width: 1050px) { .order-result { grid-template-columns: 1fr 1fr; } }
+
+.dashboard-heading, .dashboard-metrics .ant-card-body { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.dashboard-heading strong { margin-right: auto; font-size: 18px; }
+.dashboard-heading span { color: #65788c; font-size: 13px; }
+.dashboard-metrics { margin-block: 16px 24px; }
+.dashboard-metrics .ant-card-body { justify-content: space-between; }
+.dashboard-metrics .ant-statistic-content { font-weight: 700; color: #1b2d40; font-size: 30px; }
+.dashboard-metrics .ant-col:nth-child(even) .shortcut-icon { background: #e6f8f5; color: #147b6e; }

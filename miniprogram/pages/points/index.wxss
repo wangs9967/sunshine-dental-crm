@@ -18,6 +18,6 @@
 .points-spend { color: #e56b6f; }
 .points-state { text-align: center; margin: 36rpx 0; color: #65788c; }
 .points-state-action { margin-top: 15rpx; }
-.points-tabs { position: fixed; bottom: 0; left: 0; right: 0; padding: 8rpx 0 calc(10rpx + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(4, 1fr); background: white; text-align: center; color: #65788c; font-size: 20rpx; }
+.points-tabs { position: fixed; bottom: 0; left: 0; right: 0; padding: 8rpx 0 calc(10rpx + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(5, 1fr); background: white; text-align: center; color: #65788c; font-size: 20rpx; }
 .points-tab-icon { display: block; font-size: 32rpx; }
 .points-tabs .points-active { color: #2878d8; }

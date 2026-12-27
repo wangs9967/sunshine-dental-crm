@@ -8,6 +8,13 @@ import type { StaffProfile } from '../../services/staff-session';
 Component({
   options: { styleIsolation: 'apply-shared' },
   data: {
+    tabIcons: { 首页: '⌂', 积分: '▤', 商城: '◇', 订单: '▧', 我的: '○', 工作台: '⌂', 客户: '◎', 回访: '▤' },
+    serviceIcons: {
+      '/pages/points/index': 'star', '/pages/member/clinic': 'location',
+      '/pages/orders/index': 'file', '/pages/member/profile': 'user',
+      '/pages/staff/customers': 'usergroup', '/pages/staff/tasks': 'time',
+      '/pages/staff/qrcode': 'qrcode', '/pages/staff/verify': 'scan', '/pages/staff/profile': 'user',
+    },
     permitted: false,
     realMember: false,
     memberVersion: 0,

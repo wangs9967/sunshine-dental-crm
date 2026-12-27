@@ -1,21 +1,29 @@
 <view class="workspace {{tabs.length ? 'workspace-with-tabs' : ''}}">
   <block wx:if="{{permitted}}">
-    <view class="workspace-hero">
+    <view wx:if="{{realMember || realEmployee}}" class="page-heading">
+      <text>{{path === '/pages/member/home' ? '阳光口腔' : path === '/pages/member/profile' ? '我的' : title}}</text>
+      <view wx:if="{{memberName}}" class="avatar">{{memberName[0]}}</view>
+    </view>
+    <view wx:else class="workspace-hero">
       <text class="workspace-role">{{roleLabel}}</text>
       <view class="workspace-title">{{title}}</view>
     </view>
-    <view wx:if="{{realMember && (path === '/pages/member/home' || path === '/pages/member/profile')}}" class="workspace-panel">
+    <view wx:if="{{realMember && (path === '/pages/member/home' || path === '/pages/member/profile')}}" class="workspace-panel {{path === '/pages/member/home' ? 'member-card' : 'profile-card'}}">
       <block wx:if="{{memberError}}">
         <view>{{memberError}}</view>
         <t-button size="small" variant="outline" bind:tap="fetchMember">重试</t-button>
       </block>
       <block wx:elif="{{memberNumber}}">
-        <view class="workspace-row"><text>会员姓名</text><text>{{memberName}}</text></view>
-        <view class="workspace-row"><text>会员编号</text><text>{{memberNumber}}</text></view>
+        <view class="member-name">{{memberName}}</view>
+        <view class="member-id">会员编号 {{memberNumber}}</view>
+        <navigator wx:if="{{path === '/pages/member/home'}}" class="balance" url="/pages/points/index" open-type="reLaunch">
+          <view>当前积分<view class="balance-value">{{points}}</view></view>
+          <text>查看积分明细 ›</text>
+        </navigator>
       </block>
       <view wx:else>正在读取会员信息…</view>
     </view>
-    <view class="workspace-empty" wx:if="{{points !== ''}}">当前积分：{{points}} 分</view>
+    <view class="workspace-empty" wx:if="{{points !== '' && path !== '/pages/member/home'}}">当前积分：{{points}} 分</view>
     <view wx:if="{{realEmployee && staffError}}" class="workspace-panel">
       <view>{{staffError}}</view>
       <t-button size="small" variant="outline" bind:tap="fetchStaffProfile">重试</t-button>
@@ -29,7 +37,24 @@
       <view wx:else>正在读取员工资料…</view>
     </view>
     <view class="workspace-empty" wx:if="{{emptyText}}">{{emptyText}}</view>
-    <view class="workspace-panel" wx:if="{{links.length}}">
+    <view wx:if="{{realEmployee && path === '/pages/staff/dashboard' && staffProfile}}" class="workspace-panel member-card">
+      <view class="member-name">{{staffProfile.display_name}}</view>
+      <view class="member-id">工号 {{staffProfile.employee_no || '—'}}</view>
+    </view>
+    <block wx:if="{{(realMember && path === '/pages/member/home') || (realEmployee && path === '/pages/staff/dashboard')}}">
+      <view class="workspace-heading">{{realMember ? '常用服务' : '快捷操作'}}</view>
+      <view class="service-grid {{realEmployee ? 'staff-services' : ''}}">
+        <navigator wx:for="{{links}}" wx:key="url" wx:if="{{item.url !== '/pages/mall/index'}}" class="service" url="{{item.url}}" open-type="{{item.mode}}" hover-class="workspace-pressed">
+          <view class="service-icon"><t-icon name="{{serviceIcons[item.url]}}" size="40rpx" /></view>
+          <text>{{item.label}}</text>
+        </navigator>
+      </view>
+      <block wx:if="{{realMember}}">
+        <view class="workspace-heading">会员专属</view>
+        <navigator class="mall-link" url="/pages/mall/index" open-type="reLaunch">积分商城<text>去兑换 ›</text></navigator>
+      </block>
+    </block>
+    <view class="workspace-panel" wx:elif="{{links.length}}">
       <view class="workspace-heading">快捷入口</view>
       <navigator wx:for="{{links}}" wx:key="url" class="workspace-row" url="{{item.url}}" open-type="{{item.mode}}" hover-class="workspace-pressed">
         <text class="workspace-label">{{item.label}}</text>
@@ -40,8 +65,8 @@
     <t-button wx:else theme="primary" variant="outline" block loading="{{logoutPending}}" disabled="{{logoutPending}}" bind:tap="returnToEntry">{{realMember || realEmployee ? '退出登录' : '切换演示身份'}}</t-button>
     <view wx:if="{{tabs.length}}" class="workspace-tabs" aria-label="{{roleLabel}}导航">
       <block wx:for="{{tabs}}" wx:key="path">
-        <view wx:if="{{path === item.path}}" class="workspace-tab workspace-current" aria-label="{{item.label}}，当前页面">{{item.label}}</view>
-        <navigator wx:else class="workspace-tab" url="{{item.path}}" open-type="reLaunch" hover-class="workspace-pressed">{{item.label}}</navigator>
+        <view wx:if="{{path === item.path}}" class="workspace-tab workspace-current" aria-label="{{item.label}}，当前页面"><text class="tab-icon">{{tabIcons[item.label]}}</text>{{item.label}}</view>
+        <navigator wx:else class="workspace-tab" url="{{item.path}}" open-type="reLaunch" hover-class="workspace-pressed"><text class="tab-icon">{{tabIcons[item.label]}}</text>{{item.label}}</navigator>
       </block>
     </view>
   </block>

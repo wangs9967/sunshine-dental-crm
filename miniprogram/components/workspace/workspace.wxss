@@ -16,7 +16,23 @@
   background: white; border-top: 1rpx solid #e4ebf3;
 }
 .workspace-tab {
-  flex: 1; padding: 18rpx 0; border-radius: 12rpx; text-align: center;
-  color: #435b75; font-size: 26rpx;
+  flex: 1; padding: 0; border-radius: 12rpx; text-align: center;
+  color: #65788c; font-size: 20rpx;
 }
-.workspace-tab.workspace-current { color: #155aa8; font-weight: 650; }
+.workspace-tab.workspace-current { color: #2878d8; background: white; font-weight: 650; }
+
+.page-heading, .balance, .mall-link { display: flex; align-items: center; justify-content: space-between; }
+.page-heading { font-size: 40rpx; font-weight: 700; min-height: 64rpx; }
+.avatar, .service-icon { display: flex; align-items: center; justify-content: center; width: 66rpx; height: 66rpx; border-radius: 50%; color: #155aa8; background: #eaf3ff; font-size: 26rpx; }
+.member-card { background: linear-gradient(110deg, #2878d8, #155aa8); color: white; padding: 32rpx; border-radius: 32rpx; }
+.member-name { font-size: 38rpx; font-weight: 700; overflow-wrap: anywhere; }
+.member-id { font-size: 23rpx; margin-top: 12rpx; word-break: break-all; }
+.balance { margin-top: 34rpx; padding-top: 18rpx; border-top: 1px solid rgba(255,255,255,.4); font-size: 23rpx; align-items: flex-end; }
+.balance-value { font-size: 50rpx; font-weight: 700; }
+.service-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16rpx; margin: 18rpx 0 36rpx; }
+.staff-services { grid-template-columns: repeat(3, 1fr); }
+.service { display: flex; flex-direction: column; align-items: center; gap: 14rpx; font-size: 24rpx; padding: 22rpx 0; background: white; border-radius: 20rpx; }
+.service:nth-child(odd) .service-icon { background: #e6f8f5; color: #147b6e; }
+.mall-link { margin: 20rpx 0 40rpx; padding: 36rpx 28rpx; border-radius: 22rpx; background: #e6f8f5; font-weight: 600; }
+.mall-link text { border-radius: 36rpx; background: #147b6e; padding: 12rpx 24rpx; color: white; font-size: 24rpx; }
+.tab-icon { display: block; font-size: 36rpx; line-height: 46rpx; }

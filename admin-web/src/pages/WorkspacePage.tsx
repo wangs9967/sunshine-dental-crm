@@ -69,6 +69,21 @@ export default function WorkspacePage({ path, session, onExpired, navigate }: {
     const shortcuts = menu.filter(({ path }) => path === '/members' || path === '/followups' || path === '/mall/orders');
     return (
       <>
+        <div className="dashboard-heading">
+          <strong>运营概况</strong>
+          <span>统计时间 {businessTime.format(new Date(data.as_of))}</span>
+          <Button onClick={retry}>刷新</Button>
+        </div>
+        <Row gutter={[16, 16]} className="dashboard-metrics">
+          {([
+            ['会员数', data.members, 'members'], ['待跟进任务', data.pending_tasks, 'followup'],
+            ['上架商品', data.published_products, 'product'], ['待核销订单', data.pending_orders, 'orders'],
+          ] as const).map(([title, value, icon]) => (
+            <Col xs={12} lg={6} key={title}>
+              <Card><Statistic title={title} value={value} /><span className="shortcut-icon"><NavigationIcon name={icon} /></span></Card>
+            </Col>
+          ))}
+        </Row>
         <Card className="shortcut-card" title="常用入口">
           <div className="shortcut-grid">
             {shortcuts.map(({ path, title, icon }) => (
@@ -78,12 +93,6 @@ export default function WorkspacePage({ path, session, onExpired, navigate }: {
               </a>
             ))}
           </div>
-        </Card>
-        <Card title="运营概况" extra={<Button onClick={retry}>刷新</Button>}>
-          <Row gutter={16}>{Object.entries({ 会员数: data.members, 待跟进任务: data.pending_tasks,
-            上架商品: data.published_products, 待核销订单: data.pending_orders }).map(([title, value]) =>
-            <Col span={6} key={title}><Statistic title={title} value={value} /></Col>)}</Row>
-          <p>统计时间 {businessTime.format(new Date(data.as_of))}</p>
         </Card>
       </>
     );

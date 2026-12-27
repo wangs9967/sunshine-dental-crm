@@ -9,3 +9,9 @@
   border-radius: 12rpx;
   font-weight: 400;
 }
+
+.entry-hero { padding: 12rpx 0; background: transparent; color: #1b2d40; }
+.entry-brand { color: #1b2d40; font-size: 40rpx; font-weight: 700; }
+.entry-title { font-size: 26rpx; color: #65788c; font-weight: 400; }
+.entry-panel { background: transparent; padding: 0; }
+.field input, .field-control { background: white; border-color: #e4ebf3; }

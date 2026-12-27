@@ -1,6 +1,6 @@
 # UI Freeze — 阳光口腔 V1.0
 
-视觉冻结状态待核验。仓库原记录为 `FROZEN / READY FOR DEV`，交接包记录为 `UNDER REVIEW`。最近一次检查中 Figma 文件不可访问。第二阶段的[路由与交互清单](navigation.md)用于设计评审，逐页视觉核验待获得可访问版本后开展。 [Figma](https://www.figma.com/design/vHq5a7gAf59V1lDiR94NdH)
+负责人已确认 [Figma 冻结稿](https://www.figma.com/design/vHq5a7gAf59V1lDiR94NdH/?node-id=19-2) 为 V1.0 视觉基线（V1.0 UI FROZEN）。历史交接包中的 UNDER REVIEW 已过时。对照 [会员端](https://www.figma.com/design/vHq5a7gAf59V1lDiR94NdH/?node-id=5-39)、[员工端](https://www.figma.com/design/vHq5a7gAf59V1lDiR94NdH/?node-id=5-40)、[管理后台](https://www.figma.com/design/vHq5a7gAf59V1lDiR94NdH/?node-id=5-41) 和[路由与交互清单](navigation.md)进行逐页验收。
 
 经负责人确认的 Figma 版本作为 V1.0 视觉基线。新增页面或涉及业务流程、字段和权限的变更须经评审。
 

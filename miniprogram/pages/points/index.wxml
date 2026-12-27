@@ -24,8 +24,9 @@
   <view wx:else class="points-state">请先登录查看积分明细 <button class="points-state-action" bindtap="login">返回登录</button></view>
   <view wx:if="{{permitted}}" class="points-tabs" aria-label="会员导航">
     <navigator url="/pages/member/home" open-type="reLaunch"><text class="points-tab-icon">⌂</text>首页</navigator>
+    <view class="points-active" aria-label="积分，当前页面"><text class="points-tab-icon">▤</text>积分</view>
     <navigator url="/pages/mall/index" open-type="reLaunch"><text class="points-tab-icon">◇</text>商城</navigator>
-    <view class="points-active" aria-label="记录，当前页面"><text class="points-tab-icon">▤</text>记录</view>
+    <navigator url="/pages/orders/index" open-type="reLaunch"><text class="points-tab-icon">▧</text>订单</navigator>
     <navigator url="/pages/member/profile" open-type="reLaunch"><text class="points-tab-icon">○</text>我的</navigator>
   </view>
 </view>
