@@ -4,3 +4,6 @@
 .workspace-row { align-items: flex-start; gap: 24rpx; }
 .workspace-row text:first-child { flex-shrink: 0; }
 .workspace-row text:last-child { text-align: right; word-break: break-all; }
+
+.workspace-heading { margin-top: 24rpx; }
+.add-followup { margin: 24rpx 0; padding: 24rpx; text-align: center; color: white; background: #2878d8; border-radius: 20rpx; }

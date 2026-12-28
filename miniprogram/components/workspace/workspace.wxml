@@ -2,7 +2,7 @@
   <block wx:if="{{permitted}}">
     <view wx:if="{{realMember || realEmployee}}" class="page-heading">
       <text>{{path === '/pages/member/home' ? '阳光口腔' : path === '/pages/member/profile' ? '我的' : title}}</text>
-      <view wx:if="{{memberName}}" class="avatar">{{memberName[0]}}</view>
+      <view wx:if="{{memberName && path === '/pages/member/home'}}" class="avatar">{{memberName[0]}}</view>
     </view>
     <view wx:else class="workspace-hero">
       <text class="workspace-role">{{roleLabel}}</text>
@@ -14,6 +14,8 @@
         <t-button size="small" variant="outline" bind:tap="fetchMember">重试</t-button>
       </block>
       <block wx:elif="{{memberNumber}}">
+        <view wx:if="{{path === '/pages/member/profile'}}" class="avatar">{{memberName[0]}}</view>
+        <view wx:else class="member-brand">SUNSHINE MEMBER</view>
         <view class="member-name">{{memberName}}</view>
         <view class="member-id">会员编号 {{memberNumber}}</view>
         <navigator wx:if="{{path === '/pages/member/home'}}" class="balance" url="/pages/points/index" open-type="reLaunch">
@@ -51,11 +53,11 @@
       </view>
       <block wx:if="{{realMember}}">
         <view class="workspace-heading">会员专属</view>
-        <navigator class="mall-link" url="/pages/mall/index" open-type="reLaunch">积分商城<text>去兑换 ›</text></navigator>
+        <navigator class="mall-link" url="/pages/mall/index" open-type="reLaunch">积分兑好礼<text>立即逛逛 ›</text></navigator>
       </block>
     </block>
     <view class="workspace-panel" wx:elif="{{links.length}}">
-      <view class="workspace-heading">快捷入口</view>
+      <view class="workspace-heading">{{realMember ? '账户与服务' : '快捷入口'}}</view>
       <navigator wx:for="{{links}}" wx:key="url" class="workspace-row" url="{{item.url}}" open-type="{{item.mode}}" hover-class="workspace-pressed">
         <text class="workspace-label">{{item.label}}</text>
         <text class="workspace-arrow">›</text>

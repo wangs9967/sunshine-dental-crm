@@ -1,2 +1,2 @@
 @import './catalog.wxss';
-.exchange-action { margin-top: 44rpx; text-align: center; background: #2674d0; color: white; line-height: 88rpx; border-radius: 48rpx; }
+.exchange-action { margin-top: 44rpx; text-align: center; background: #2878d8; color: white; line-height: 88rpx; border-radius: 24rpx; }

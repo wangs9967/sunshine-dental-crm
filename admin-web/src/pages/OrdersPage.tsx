@@ -18,7 +18,7 @@ type Tab = keyof typeof labels;
 const date = (iso: string) => new Date(iso).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' });
 
 function status(row: Order) {
-  return <Tag color={row.status === 'pending' ? 'blue' : 'green'}>{labels[row.status]}</Tag>;
+  return <Tag color={row.status === 'pending' ? 'orange' : 'green'}>{labels[row.status]}</Tag>;
 }
 
 function Filters({ records, search }: { records: boolean; search: (value: string) => void }) {
@@ -135,7 +135,7 @@ function Orders({ path, session, navigate, onExpired }: Props) {
       <Filters records={records} search={(value) => { setFilter(value); setPage(1); }} />
       {!records && <Space wrap size={16}>
         {(Object.keys(labels) as Tab[]).map((key) =>
-          <button key={key} className="order-summary" aria-pressed={tab === key}
+          <button key={key} className="order-summary" data-status={key} aria-pressed={tab === key}
                   onClick={() => { setPage(1); setTab(key); }}>
             {labels[key]}<strong>{results[key].data?.total ?? '—'}</strong>
           </button>)}

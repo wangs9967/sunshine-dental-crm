@@ -22,14 +22,14 @@
       <view class="order-line">预计消耗<text class="catalog-price">{{cost}}</text></view>
       <view class="order-line">预计余额<text>{{remaining}}</text></view>
     </view>
-    <view class="order-card">
-      <view class="order-name">到店领取</view>
+    <view class="order-card exchange-note">
+      <view class="order-name">兑换说明</view>
       兑换成功后请到门店领取，订单长期有效，不支持取消或退回积分。积分和可兑数量以提交时的系统结算为准。
     </view>
     <view class="catalog-state">{{error || (!item.in_stock ? '已兑完' : insufficient ? '当前积分不足' : '')}}</view>
     <navigator wx:if="{{unknown || done}}" url="/pages/orders/index" open-type="reLaunch" class="order-link">我的兑换</navigator>
     <view class="order-footer">
-      <button class="order-primary" disabled="{{busy || done || insufficient || !item.in_stock}}" loading="{{busy}}" bindtap="submit">{{unknown ? '重试原兑换' : '确认兑换'}}</button>
+      <button class="order-primary" disabled="{{busy || done || insufficient || !item.in_stock}}" loading="{{busy}}" bindtap="submit">{{unknown ? '重试原兑换' : '确认兑换'}}<text wx:if="{{!unknown && cost}}"> · {{cost}} 积分</text></button>
     </view>
   </block>
 </view>

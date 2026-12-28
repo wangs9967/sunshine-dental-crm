@@ -3,3 +3,7 @@
 textarea { width: 100%; min-height: 160rpx; padding: 16rpx; box-sizing: border-box; }
 .task-overlay { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.35); }
 .task-overlay .workspace-panel { width: 80%; }
+
+.followup-form .workspace-row, .followup-form textarea { background: white; border-radius: 20rpx; margin: 24rpx 0; padding: 22rpx; font-size: 28rpx; }
+.followup-form textarea { min-height: 248rpx; margin-bottom: 44rpx; }
+.form-caption { color: #65788c; font-size: 26rpx; margin-top: 40rpx; }

@@ -12,7 +12,7 @@
 .order-primary, .order-link { display: block; text-align: center; border-radius: 48rpx; line-height: 88rpx; color: #2674d0; font-size: 28rpx; }
 .order-primary { background: #2674d0; color: white; }
 .order-primary[disabled] { background: #e8eff6; color: #65788c; }
-.order-check { background: #138676; color: white; font-size: 66rpx; line-height: 116rpx; text-align: center; width: 116rpx; border-radius: 50%; margin: 70rpx auto 20rpx; }
+.order-check { background: #e6f8f5; color: #138676; font-size: 66rpx; line-height: 116rpx; text-align: center; width: 116rpx; border-radius: 50%; margin: 70rpx auto 20rpx; }
 .order-center { text-align: center; margin: 16rpx auto 48rpx; }
 .order-status { color: #138676; background: #e5f6f3; padding: 6rpx 18rpx; border-radius: 24rpx; font-size: 22rpx; }
 .order-status.pending { color: #2674d0; background: #e8f1fd; }

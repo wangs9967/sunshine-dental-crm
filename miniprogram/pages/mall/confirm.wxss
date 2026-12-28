@@ -1,1 +1,6 @@
 @import "../orders/order.wxss";
+
+.exchange-note { background: #eaf3ff; }
+.exchange-note .order-name { color: #155aa8; }
+.order-line .catalog-price { color: #bc4242; }
+.order-primary { border-radius: 24rpx; }
