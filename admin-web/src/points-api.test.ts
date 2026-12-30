@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { AdminSession } from './session';
+import { consumptionError, pointsActor } from './pages/PointsPage';
+import { AdminRequestError, AdminSession, consumptionRequest } from './session';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -80,4 +81,68 @@ test('a committed adjustment with a lost response replays after reload only for 
   await reloaded.adjustPoints(input);
   expect(keys[3]).not.toBe(keys[0]);
   expect(ledger.size).toBe(3);
+});
+
+test('points records distinguish member exchanges from administrator operations', () => {
+  expect(pointsActor({ source_type: 'exchange', operator_account_id: 'buyer' })).toBe('会员');
+  expect(pointsActor({ source_type: 'manual_adjustment', operator_account_id: 'admin' })).toBe('管理员');
+  expect(pointsActor({ source_type: 'consumption_credit', operator_account_id: 'admin' })).toBe('管理员');
+  expect(pointsActor({ source_type: 'manual_adjustment', operator_account_id: null })).toBe('系统');
+});
+
+test('consumption validates integer cents and Unicode references without rounding', () => {
+  const input = { memberId: 'm', reference: '  ' + '😀'.repeat(512) + ' ', cents: '9007199254740991' };
+  expect(consumptionRequest(input).body).toEqual({
+    member_id: 'm', amount_cents: Number.MAX_SAFE_INTEGER, consumption_reference: '😀'.repeat(512),
+  });
+  for (const cents of ['', '0', '-1', '1.00', '1e3', '9007199254740992']) {
+    expect(() => consumptionRequest({ ...input, cents })).toThrow(RangeError);
+  }
+  for (const reference of ['  ', 'a\0b', 'x'.repeat(513), '\uD800']) {
+    expect(() => consumptionRequest({ ...input, reference })).toThrow(RangeError);
+  }
+});
+
+test('lost refund response reuses the same key after login only for the same credit and payload', async () => {
+  const storage = tabStorage();
+  const fetch = vi.fn().mockImplementation(async (path: string) => {
+    if (path.endsWith('/login')) return success(tokens('access'));
+    throw new TypeError('offline');
+  });
+  vi.stubGlobal('fetch', fetch);
+  const input = { creditId: 'first', reference: ' R1 ', cents: '01' };
+  const session = await AdminSession.login('a', 'b');
+  for (const row of [input, { ...input, creditId: 'other' }, { ...input, cents: '2' }]) {
+    await expect(session.postConsumption(row)).rejects.toThrow('offline');
+  }
+  const keys = fetch.mock.calls.slice(1).map(([, init]) => init.headers['Idempotency-Key']);
+  expect(new Set(keys).size).toBe(3);
+  expect([...storage.keys()].join()).not.toContain('R1');
+  const again = await AdminSession.login('a', 'b');
+  fetch.mockResolvedValueOnce(success({ id: 'event' }));
+  await again.postConsumption({ ...input, cents: '1', reference: 'R1' });
+  const [url, init] = fetch.mock.calls[5];
+  expect(url).toBe('/api/v1/admin/points/consumption-credits/first/refunds');
+  expect(init.headers['Idempotency-Key']).toBe(keys[0]);
+  expect(JSON.parse(init.body)).toEqual({ refund_reference: 'R1', amount_cents: 1 });
+  expect(storage.size).toBe(2);
+});
+
+test('manager cannot submit a credit or refund', async () => {
+  const fetch = vi.fn().mockResolvedValueOnce(success({ ...tokens('manager'), selected_role: 'manager' }));
+  vi.stubGlobal('fetch', fetch);
+  const session = await AdminSession.login('a', 'b');
+  for (const target of [{ creditId: 'first' }, { memberId: 'm' }]) {
+    await expect(session.postConsumption({ ...target, reference: 'x', cents: '1' })).rejects.toMatchObject({ status: 403 });
+  }
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+test('refund errors distinguish reconciliation, excess and conflicting references', () => {
+  const failure = (code: string) => consumptionError(new AdminRequestError(409, code));
+  expect(failure('POINTS_INSUFFICIENT')).toContain('人工协调。门诊实际退款照常办理');
+  expect(failure('REFUND_AMOUNT_EXCEEDED')).toContain('累计退款');
+  expect(failure('BUSINESS_REFERENCE_CONFLICT')).toContain('凭据号');
+  expect(consumptionError(new AdminRequestError(403))).toContain('仅管理员');
+  expect(consumptionError(new TypeError())).toContain('原内容重试');
 });

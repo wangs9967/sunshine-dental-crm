@@ -77,6 +77,29 @@ export class AdminRequestError extends Error {
   }
 }
 
+export type ConsumptionInput = {
+  reference: string; cents: string;
+} & ({ memberId: string; creditId?: never } | { creditId: string; memberId?: never });
+
+export function consumptionRequest(input: ConsumptionInput) {
+  const reference = input.reference.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '');
+  if (!reference || [...reference].length > 512 || /[\0\uD800-\uDFFF]/u.test(reference)) {
+    throw new RangeError('凭据号去除首尾空白后须为 1–512 个有效字符，不能含空字符。');
+  }
+  const cents = input.cents.trim();
+  const amount_cents = Number(cents);
+  if (!/^[0-9]+$/.test(cents) || !Number.isSafeInteger(amount_cents) || amount_cents < 1) {
+    throw new RangeError('金额请按分输入 1 至 9007199254740991 的整数。');
+  }
+  const path = '/admin/points/consumption-credits';
+  if (input.creditId) return {
+    path: path + '/' + encodeURIComponent(input.creditId) + '/refunds',
+    body: { refund_reference: reference, amount_cents },
+  };
+  if (!input.memberId) throw new RangeError('请选择会员。');
+  return { path, body: { member_id: input.memberId, consumption_reference: reference, amount_cents } };
+}
+
 export class AdminSession {
   #session: SessionData;
   #refreshAt: number;
@@ -122,6 +145,13 @@ export class AdminSession {
 
   async read<T>(path: string, signal: AbortSignal): Promise<T> {
     return this.request<T>('/admin' + path, { signal });
+  }
+
+  async postConsumption(input: ConsumptionInput): Promise<void> {
+    if (this.role !== 'admin') throw new AdminRequestError(403);
+    const { path, body } = consumptionRequest(input);
+    const payload = JSON.stringify(body);
+    await this.writeIdempotent(path, 'points-consumption', path + '\n' + payload, payload);
   }
 
   async adjustPoints({ member_id, delta_points, reason }: {
